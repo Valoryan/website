@@ -2,7 +2,7 @@
 // OnTheSnow's terms allow a person to ask, not a script.
 
 /** What to ask SkiGPT. No numbers in here, so pasting the question back by mistake fills in nothing. */
-export const question = (names: string[]) => `Give me the latest snow report for each of these ski resorts: ${names.join('; ')}. Look up each one separately. Answer in plain text, not cards or tables. For each one, put its name on its own line, then these lines, with inches for snow:
+export const question = (names: string[]) => `Give me the latest snow report for each of these ski resorts: ${names.join('; ')}. Look up each one separately. If the latest report for one is unavailable, do your best: use the most recent one you can find and give its date. Write "not reported" for anything you can’t find, rather than estimating. Answer in plain text, not cards or tables. For each one, put its name on its own line, then these lines, with inches for snow:
 Lifts open: open/total
 Runs open: open/total
 Base depth: inches
@@ -171,10 +171,10 @@ function readPart(all: string, today: string): Found | null {
   const [part, recent] = cut(before, RECENT);
   const depth = findDepth(part), surface = part.match(SURFACES)?.[0].toLowerCase().replace(/^./, (c) => c.toUpperCase()) ?? null;
   const [date, rest] = takeDate(NOISE.reduce((t, noise) => t.replace(noise, ' ; '), part).replace(/^[\s;]+/, ''), today);
-  const open = share(rest.replace(/^[\s;]+/, '').replace(/\b(?:percent|%) of (?:avg|average|normal)[^\d\n]*\d+\s*%?/gi, ' '));
+  const open = share(rest.replace(/^[\s;]+/, '').replace(/\b(?:percent|%) of (?:avg|average|normal)(?: depth)?[\s:–—-]*\d+\s*%?/gi, ' '));
   const labeled = all.match(/\bupdated?\b[^\n]*/i);
-  const lift = part.match(/\blifts?\b[^\d\n]{0,20}\n*\s*(\d+)\s*(?:of|out of|\/)\s*(\d+)/i) ?? part.match(/(\d+)\s*(?:of|out of|\/)\s*(\d+)\s*(?:\w+\s+)?(?:chair)?lifts?\b/i);
-  const average = part.match(/(\d+)\s*%\s*of\s*(?:the\s+)?(?:avg|average|normal)/i) ?? part.match(/(?:percent|%) of (?:avg|average|normal)[^\d\n]*(\d+)/i);
+  const lift = part.match(/\blifts?\b(?:(?!\b(?:runs?|trails?)\b)[^\d\n]){0,20}\n*\s*(\d+)\s*(?:of|out of|\/)\s*(\d+)/i) ?? part.match(/(\d+)\s*(?:of|out of|\/)\s*(\d+)\s*(?:\w+\s+)?(?:chair)?lifts?\b/i);
+  const average = part.match(/(\d+)\s*%\s*of\s*(?:the\s+)?(?:avg|average|normal)/i) ?? part.match(/(?:percent|%) of (?:avg|average|normal)(?: depth)?[\s:–—-]*(\d+)/i);
   const found: Found = {
     share: open, depth, surface, date: (labeled && takeDate(labeled[0], today)[0]) ?? date,
     lifts: lift && Number(lift[1]) <= Number(lift[2]) ? [Number(lift[1]), Number(lift[2])] : null,
