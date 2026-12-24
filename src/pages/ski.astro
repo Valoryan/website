@@ -23,7 +23,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
     <div id="fill">
       <div class="ask" id="paste">
         <a id="ask" class="button" href="https://chat.onthesnow.com/" target="_blank" rel="noopener noreferrer">Copy question, open SkiGPT</a>
-        <label>Trails open: paste SkiGPT’s answer <textarea id="reply" rows="1"></textarea></label>
+        <label>Trails and depth: paste SkiGPT’s answer <textarea id="reply" rows="1"></textarea></label>
         <button type="button" id="update" class="button">Update ratings</button>
       </div>
       <p id="thanks" hidden>Thanks for the trail report! The ratings are up to date.</p>
@@ -55,8 +55,8 @@ const days = [0, 1, 2, 3, 4, 5, 6];
           </div>
           <dl>
             <div><dt>New snow, 3 days</dt><dd data-is="snow"></dd></div>
-            <div><dt>Natural base</dt><dd data-is="base"></dd></div>
-            <div><dt>Surface</dt><dd data-is="surface"></dd></div>
+            <div><dt>Snow depth</dt><dd data-is="base"></dd></div>
+            <div><dt>Surface</dt><dd><span data-is="surface"></span><span class="note" data-is="reported"></span></dd></div>
             <div><dt>On the hill</dt><dd data-is="weather"></dd></div>
             <div><dt><label for={`trails-${r.id}`}>Trails open</label></dt><dd><input id={`trails-${r.id}`} data-trails={r.id} type="number" inputmode="numeric" min="0" max="100" placeholder="?" /> % <span class="hint"><a href={r.report}>Its report</a></span><span class="note" data-is="note"></span></dd></div>
           </dl>
@@ -77,11 +77,11 @@ const days = [0, 1, 2, 3, 4, 5, 6];
 
   <div class="wrap band"><div class="prose">
     <h2>How the index works</h2>
-    <p>Each mountain gets 0 to 100 for the day: {WEIGHTS.trails} points for trails open, {WEIGHTS.newSnow} for new snow, and {WEIGHTS.base} each for the natural base, the surface, and the weather while you ski. Rain, extreme wind or no trails at all cap the total. Until you fill in the trails, the other parts are scaled up to cover them.</p>
+    <p>Each mountain gets 0 to 100 for the day: {WEIGHTS.trails} points for trails open, {WEIGHTS.newSnow} for new snow, and {WEIGHTS.base} each for the snow depth, the surface, and the weather while you ski. Rain, extreme wind or no trails at all cap the total. Until you fill in the trails, the other parts are scaled up to cover them.</p>
     <p>A day trip has to earn 35 points plus 8 for every hour of driving each way. Staying over drops that to 4 an hour.</p>
     <h3>What it can’t see</h3>
     <ul>
-      <li>Snowmaking. The base is a weather model’s estimate of natural snow, so early in the season the trails can be much better than it says. Filling in the trails helps.</li>
+      <li>Snowmaking, until you paste a report. Before that, the depth is a weather model’s estimate of natural snow, so early in the season the trails can be much better than it says.</li>
       <li>Trails, until you fill them in. SkiGPT is a chatbot and can be wrong, so check anything odd against the mountain’s report.</li>
       <li>When a closed mountain will reopen. If no trails are open, that counts for that day only.</li>
       <li>Traffic. Drive times assume clear roads, and are the route service’s own times cut by 15%, because it drives highways slowly. The directions link has live traffic.</li>
@@ -175,25 +175,26 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   };
   const depth = (n: number) => (n < 0.1 ? 'None' : n < 1 ? 'Under 1 in' : `${Math.round(n)} in`);
 
-  // Trails open, from the mountain's report. Good for three days, then it has to be read again.
+  // Trails open and snow depth, from the mountain's report. Good for three days, then it has to be read again.
   const FRESH = 3 * 864e5;
-  let typed: Record<string, { share: number; when: number }> = {};
+  let typed: Record<string, { share: number | null; depth?: number | null; surface?: string | null; when: number }> = {};
   try { typed = JSON.parse(localStorage.getItem('ski-trails')!) ?? {}; } catch { /* nothing filled in yet */ }
   const reading = (id: string) => (typed[id] && Date.now() - typed[id].when < FRESH ? typed[id] : null);
   /** Mountains shut for a day of rain or wind, so none open says nothing about the days after. */
   function trailsAt(id: string, date: string) {
     const now = reading(id);
-    return now && (now.share > 0 || date <= eastern(now.when).date) ? now.share : null;
+    return now && now.share !== null && (now.share > 0 || date <= eastern(now.when).date) ? now.share : null;
   }
+  const wasShut = (id: string, date: string) => reading(id)?.share === 0 && trailsAt(id, date) === null;
   const box = (id: string) => $<HTMLInputElement>(`trails-${id}`);
   function keep() {
     localStorage.setItem('ski-trails', JSON.stringify(typed));
-    for (const r of resorts) { const now = reading(r.id); box(r.id).value = now ? String(Math.round(now.share * 100)) : ''; }
+    for (const r of resorts) { const now = reading(r.id); box(r.id).value = now && now.share !== null ? String(Math.round(now.share * 100)) : ''; }
     show();
   }
 
   function rate(id: string, date: string) {
-    const now = hourly[id] && conditions(hourly[id], date, trailsAt(id, date));
+    const now = hourly[id] && conditions(hourly[id], date, trailsAt(id, date), reading(id)?.depth ?? null);
     const drive = driving[id];
     if (!now || !drive) return null;
     const need = needed(drive.minutes, trip.value === 'overnight');
@@ -210,7 +211,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
     $('answer').textContent = best.verdict === 'Worth it' ? `Go to ${name(best.id)} ${when}`
       : best.verdict === 'Close call' ? `${name(best.id)} is a close call ${when}` : `Nothing is worth the drive ${when}`;
     const last = reading(best.id);
-    const shut = last && trailsAt(best.id, day) === null ? ` It had no trails open ${nice(eastern(last.when).date, { weekday: 'long' })}, so check that it has reopened.` : '';
+    const shut = last && wasShut(best.id, day) ? ` It had no trails open ${nice(eastern(last.when).date, { weekday: 'long' })}, so check that it has reopened.` : '';
     $('because').textContent = `${best.verdict === 'Skip it' ? `${name(best.id)} comes closest. It` : 'It'} rates ${best.now.index}, and a ${long(best.drive.minutes)} drive has to earn ${best.need}.${shut}`;
 
     for (const { id, now, drive, need, verdict: v } of rated) {
@@ -227,11 +228,12 @@ const days = [0, 1, 2, 3, 4, 5, 6];
       part('need').style.left = `${need}%`;
       part('meter').setAttribute('aria-label', `Rated ${now.index} out of 100. The drive needs ${need}.`);
       put('snow', depth(now.newSnow));
-      put('base', now.base === null ? 'Unknown' : `${depth(now.base)}${now.base < 0.1 ? '' : ', modeled'}`);
+      put('base', now.base === null ? 'Unknown' : `${depth(now.base)}, ${typeof reading(id)?.depth === 'number' ? 'reported' : 'natural snow only'}`);
+      put('reported', reading(id)?.surface ? `Reported: ${reading(id)!.surface!.toLowerCase()}` : '');
       put('surface', now.surface);
       put('weather', `Feels like ${Math.round(now.feels)}°F, gusts ${Math.round(now.gusts)} mph${now.rain > 0.5 ? ', rain' : ''}`);
       const read = reading(id), from = read && eastern(read.when).date;
-      put('note', !read ? '' : trailsAt(id, day) === null ? `Closed ${nice(from!, { weekday: 'short' })}, not counted for this day` : from !== eastern(Date.now()).date ? `From ${nice(from!, { month: 'short', day: 'numeric' })}` : '');
+      put('note', !read ? '' : wasShut(id, day) ? `Closed ${nice(from!, { weekday: 'short' })}, not counted for this day` : from !== eastern(Date.now()).date ? `From ${nice(from!, { month: 'short', day: 'numeric' })}` : '');
       const to = resorts.find((r) => r.id === id)!;
       (part('route') as HTMLAnchorElement).href = `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', origin: `${place.lat},${place.lon}`, destination: `${to.lat},${to.lon}`, travelmode: 'driving' })}`;
       $('mountains').append(row);
@@ -297,8 +299,9 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   for (const { id } of resorts) box(id).addEventListener('change', () => {
     const input = box(id);
     if (!input.checkValidity()) { input.reportValidity(); return; }
-    if (input.value === '') delete typed[id];
-    else typed[id] = { share: Number(input.value) / 100, when: Date.now() };
+    const share = input.value === '' ? null : Number(input.value) / 100, had = reading(id);
+    if (share === null && typeof had?.depth !== 'number') delete typed[id];
+    else typed[id] = { depth: had?.depth, surface: had?.surface, share, when: Date.now() };
     keep();
   });
 
@@ -323,9 +326,9 @@ const days = [0, 1, 2, 3, 4, 5, 6];
     const when = (id: string) => (!found[id].date || found[id].date === today ? Date.now() : Date.parse(`${found[id].date}T12:00Z`));
     const there = resorts.filter((r) => found[r.id]), old = there.filter((r) => Date.now() - when(r.id) >= FRESH);
     const used = there.filter((r) => !old.includes(r)), shut = used.filter((r) => found[r.id].share === 0), undated = used.filter((r) => !found[r.id].date), missing = resorts.filter((r) => !found[r.id]);
-    for (const r of used) typed[r.id] = { share: found[r.id].share, when: when(r.id) };
-    $('filled').textContent = !there.length ? 'I couldn’t find any trail counts in that. You can still type them in by each mountain.' : [
-      used.length && `Updated: ${used.map((r) => `${r.name} ${Math.round(found[r.id].share * 100)}%`).join(', ')}.`,
+    for (const r of used) typed[r.id] = { share: found[r.id].share, depth: found[r.id].depth, surface: found[r.id].surface, when: when(r.id) };
+    $('filled').textContent = !there.length ? 'I couldn’t find any trail counts or depths in that. You can still type them in by each mountain.' : [
+      used.length && `Updated: ${used.map((r) => `${r.name} ${[found[r.id].share !== null && `${Math.round(found[r.id].share! * 100)}% open`, found[r.id].depth !== null && `${Math.round(found[r.id].depth!)} in`].filter(Boolean).join(', ')}`).join('; ')}.`,
       shut.length && `None open at ${list(shut)}, which counts for that day only.`,
       undated.length && `No report date for ${list(undated)}, so I took it as today’s.`,
       old.length && `Left out ${list(old)}, because the report is more than three days old.`,

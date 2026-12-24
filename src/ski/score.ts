@@ -31,8 +31,8 @@ const inches = (cm: number) => cm / 2.54;
 const fahrenheit = (c: number) => c * 1.8 + 32;
 const mph = (kmh: number) => kmh / 1.609344;
 
-/** Score a day written as YYYY-MM-DD. `trails` is the share open, 0 to 1, if known. Null when the forecast does not cover the day. */
-export function conditions(h: Hourly, day: string, trails: number | null): Conditions | null {
+/** Score a day written as YYYY-MM-DD. `trails` is the share open, 0 to 1, and `reported` the depth in inches, if known. Null when the forecast does not cover the day. */
+export function conditions(h: Hourly, day: string, trails: number | null, reported: number | null = null): Conditions | null {
   const at = (hour: number) => h.time.indexOf(`${day}T${String(hour).padStart(2, '0')}:00`);
   const open = at(9), noon = at(12), close = at(16);
   if (open < 0 || noon < 0 || close < 0) return null;
@@ -42,7 +42,7 @@ export function conditions(h: Hourly, day: string, trails: number | null): Condi
 
   const newSnow = inches(sum(h.snowfall.slice(Math.max(0, noon - 71), noon + 1)));
   const depth = h.snow_depth[open];
-  const base = depth === null || depth === undefined ? null : inches(depth * 100);
+  const base = reported ?? (depth === null || depth === undefined ? null : inches(depth * 100));
   const feels = fahrenheit(mean(feelsLike)), gusts = mph(Math.max(...wind)), rain = sum(skiing(h.rain));
 
   // Surface: a thaw or rain in the last two days, unless enough snow has fallen on top since.

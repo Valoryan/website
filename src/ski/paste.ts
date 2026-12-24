@@ -2,7 +2,7 @@
 // OnTheSnow's terms allow a person to ask, not a script.
 
 /** No numbers in here, so pasting the question back by mistake fills in nothing. */
-export const QUESTION = 'For Hunter, Belleayre, Mount Snow, Okemo and Stowe: how many runs are open, out of how many in total, and on what date was each snow report last updated? Answer with one line per mountain, written as name: open of total, date.';
+export const QUESTION = 'For Hunter, Belleayre, Mount Snow, Okemo and Stowe, from each latest snow report: how many runs are open out of the total, what is the mid-mountain snow depth in inches, what is the surface, and what date was the report updated? Answer in plain text with one line per mountain, written as name: open of total runs, depth in inches, surface, date.';
 
 const NAMES: Record<string, RegExp> = {
   hunter: /\bhunter\b/gi,
@@ -14,7 +14,8 @@ const NAMES: Record<string, RegExp> = {
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const DAY = 864e5;
 
-export interface Found { share: number; date: string | null; }
+/** `share` is runs open, 0 to 1. `depth` is inches of snow, snowmaking included. */
+export interface Found { share: number | null; depth: number | null; surface: string | null; date: string | null; }
 
 /** Every one of these mountains has more than 60 runs and fewer than 25 lifts, so a small total is not a run count. */
 const LEAST = 32;
@@ -60,13 +61,15 @@ function share(text: string): number | null {
   if (pairs.length) return pairs[0];
   if (/(\d+)\s*(?:of|out of)\s*(?:the\s+|its\s+)?\d+/i.test(text)) return null; // like "60 of 50"
 
-  const percents = [...text.matchAll(/(\d+(?:\.\d+)?)\s*%(?!\s*chance)/gi)].map((m) => Number(m[1])).filter((n) => n <= 100);
+  const percents = [...text.matchAll(/(\d+(?:\.\d+)?)\s*%(?!\s*(?:chance|of\s+(?:the\s+)?(?:avg|average|normal)))/gi)].map((m) => Number(m[1])).filter((n) => n <= 100);
   text = text.replace(/\d+(?:\.\d+)?\s*%/g, ' ');
   const shut = text.match(/(\d+)\s*(?:runs?\s+|trails?\s+)?closed/i);
   if (shut) text = text.replace(shut[0], ' ');
   // Two numbers left, in any wording or as table cells, are open and total. More than two would be a guess.
   const numbers = [...text.matchAll(/\d+/g)].map((m) => Number(m[0]));
   if (numbers.length === 2) { const both = of(Math.min(...numbers), Math.max(...numbers)); if (both !== null) return both; }
+  // Three, in the order the question asks for them: open, total, depth.
+  if (numbers.length === 3) { const both = of(numbers[0], numbers[1]); if (both !== null) return both; }
   if (numbers.length === 1 && shut) { const both = of(numbers[0], numbers[0] + Number(shut[1])); if (both !== null) return both; }
   if (percents.length === 1) return percents[0] / 100;
   if (/\b(?:no|none|zero|0)\s+(?:of\s+(?:the|its)\s+)?(?:runs\s+|trails\s+)?(?:are\s+)?open\b/i.test(text)) return 0;
@@ -74,17 +77,41 @@ function share(text: string): number | null {
   return null;
 }
 
+/** Mid-mountain depth if it is given, otherwise the middle of whatever depths are. New snow is not depth. */
+function findDepth(text: string): number | null {
+  const mid: number[] = [], other: number[] = [];
+  for (const m of text.matchAll(/(\d+(?:\.\d+)?)(?:\s*(?:[-–]|to)\s*(\d+(?:\.\d+)?))?\s*-?\s*(["”″]|(?:in|inch|inches|cm)\b)/gi)) {
+    const before = text.slice(Math.max(0, m.index - 30), m.index).split(/[\d,;.·|]/).at(-1)!;
+    const after = text.slice(m.index + m[0].length).split(/[\d,;.·|\n]/)[0].slice(0, 30);
+    if (/\b(?:new|fresh|fell|fallen|snowfall|past|last|forecast|expected)\b/i.test(before + ' ' + after)) continue;
+    const inches = ((Number(m[1]) + Number(m[2] ?? m[1])) / 2) / (/cm/i.test(m[3]) ? 2.54 : 1);
+    if (inches <= 300) (/\bmid/i.test(before) || (/^\W*(?:at\s+)?mid/i.test(after)) ? mid : other).push(inches);
+  }
+  const use = mid.length ? mid.slice(0, 1) : other;
+  return use.length ? (Math.min(...use) + Math.max(...use)) / 2 : null;
+}
+
+const SURFACES = /\b(?:variable conditions|machine groomed|packed powder|hard ?pack(?:ed)?|loose granular|frozen granular|wet granular|wet packed snow|wet snow|spring conditions|corn snow|machine[- ]made snow|man-?made snow|powder|icy)\b/i;
+
 function readPart(part: string, today: string): Found | null {
+  // SkiGPT's report cards go on to past snowfall and a forecast. Those numbers and "Today"s are not about the report.
+  part = part.split(/\b(?:recent snowfall|(?:\d+|three)[- ]day forecast)\b/i)[0];
+  const depth = findDepth(part), surface = part.match(SURFACES)?.[0].toLowerCase().replace(/^./, (c) => c.toUpperCase()) ?? null;
   const [date, rest] = takeDate(NOISE.reduce((t, noise) => t.replace(noise, ' ; '), part).replace(/^[\s;]+/, ''), today);
   const open = share(rest.replace(/^[\s;]+/, ''));
-  return open === null ? null : { share: open, date };
+  return open === null && depth === null ? null : { share: open, depth, surface, date };
 }
 
 /** What the answer says about each mountain. `today` is YYYY-MM-DD at the mountains. */
 export function readAnswer(answer: string, today: string): Record<string, Found> {
   const text = answer.replace(/[*_`]/g, '').replace(/\u00a0/g, ' ');
   const found: Record<string, Found> = {};
-  const add = (id: string, part: string) => { const read = found[id] ? null : readPart(part, today); if (read) found[id] = read; };
+  // The first mention wins, and later ones only fill in what it left out.
+  const add = (id: string, part: string) => {
+    const read = readPart(part, today), had = found[id];
+    if (!read) return;
+    found[id] = had ? { share: had.share ?? read.share, depth: had.depth ?? read.depth, surface: had.surface ?? read.surface, date: had.date ?? read.date } : read;
+  };
 
   // A line about one mountain is the safest thing to read, whichever side of the name the numbers are on.
   for (const line of text.split('\n')) {
