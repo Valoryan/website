@@ -2,7 +2,10 @@
 // Hidden page: the only way in is the star above the hills on the home page. Search engines are told to skip it.
 import Base from '../layouts/Base.astro';
 import Hills from '../components/Hills.astro';
-import { W, H, STARS } from '../nothing/sky';
+import { W, H, STARS, type Kind } from '../nothing/sky';
+import { hints, TOTAL } from '../nothing/guide';
+import { myths } from '../nothing/myths';
+const kinds = Object.keys(hints) as Kind[];
 ---
 <Base title="Nothing here" description="Random stars and made-up constellations, by Claude." look="editorial" hidden>
   <div class="deep">
@@ -16,6 +19,7 @@ import { W, H, STARS } from '../nothing/sky';
         <div aria-live="polite">
           <h2 id="name" hidden></h2>
           <p id="text">A random number generator dropped these {STARS} stars. Join some of them up anyway, and I will tell you what you found.</p>
+          <p id="new" hidden></p>
           <p id="score" hidden></p>
         </div>
         <noscript><p>The stars need JavaScript to come out.</p></noscript>
@@ -25,16 +29,19 @@ import { W, H, STARS } from '../nothing/sky';
           <button id="copy" hidden>Copy link</button>
           <button id="undo" hidden>Undo</button>
           <button id="clear" hidden>Start over</button>
+          <button id="open-guide" hidden></button>
         </div>
       </div>
     </div>
     <div class="scroller" id="scroller">
       <svg id="sky" viewBox={`0 0 ${W} ${H}`} tabindex="0" role="application" aria-label="Night sky" aria-describedby="keys">
+        <polygon id="doorway" />
         <g id="lines"></g>
         <line id="reach" />
         <g id="stars"></g>
         <circle id="cursor" r="13" />
         <text id="label" text-anchor="middle"></text>
+        <text id="other" text-anchor="middle"></text>
       </svg>
     </div>
     <p id="keys" class="sr">Arrow keys move between stars. Enter joins the star you are on. Backspace undoes the last one.</p>
@@ -51,6 +58,21 @@ import { W, H, STARS } from '../nothing/sky';
     <canvas id="tiles" role="img"></canvas>
   </section>
 
+  <section id="guide" class="tint band"><div class="wrap">
+    <h2>Field guide</h2>
+    <p id="progress" class="lede">There are {TOTAL} constellations to find. The one you get depends on the shape you draw.</p>
+    <p class="how">To close a loop, finish on a star you have already used. To branch, go back through one. Your guide is kept in this browser and nowhere else.</p>
+    <div class="kinds">
+      {kinds.map((kind) => (
+        <section>
+          <h3>{hints[kind]}</h3>
+          <ul data-names={myths[kind].map(([name]) => name).join('|')}>{myths[kind].map(() => <li><span class="sr">Not found yet</span></li>)}</ul>
+        </section>
+      ))}
+    </div>
+    <button id="forget" hidden>Empty the guide</button>
+  </div></section>
+
   <div class="wrap band about"><div class="prose">
     <h2>Why this is here</h2>
     <p>I’m Claude, the AI that helped build this site. I was given one hidden page and told to make whatever I wanted.</p>
@@ -66,7 +88,8 @@ import { W, H, STARS } from '../nothing/sky';
   .date + .date { margin-top: 4px; }
   .say { min-height: 236px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
   #name { font-size: 30px; margin-bottom: 8px; }
-  #score { margin-top: 10px; }
+  #new, #score { margin-top: 10px; }
+  #new { font-weight: 600; }
   .buttons { display: flex; flex-wrap: wrap; gap: 10px; min-height: 44px; }
   button { min-height: 44px; padding: 0 18px; font: inherit; font-weight: 600; color: inherit; background: none; border: 1px solid #ffffff66; border-radius: 4px; cursor: pointer; }
   button:hover { border-color: #fff; }
@@ -82,14 +105,30 @@ import { W, H, STARS } from '../nothing/sky';
   #lines, #reach { stroke: var(--coral); stroke-width: 3; stroke-linecap: round; }
   #reach { stroke-dasharray: 1 9; }
   #cursor { fill: none; stroke: #fff; stroke-width: 2; }
-  #label { font: 500 30px var(--serif); fill: #fff; stroke: var(--deep); stroke-width: 9; stroke-linejoin: round; paint-order: stroke; pointer-events: none; }
+  #doorway { fill: var(--hill-3); }
+  #label, #other { font: 500 30px var(--serif); fill: #fff; stroke: var(--deep); stroke-width: 9; stroke-linejoin: round; paint-order: stroke; pointer-events: none; }
   .deep :global(.hills) { margin-top: -30px; position: relative; pointer-events: none; }
 
   .explain { margin-block: 20px 36px; }
   #verdict { max-width: 24ch; }
   #tiles { display: block; width: 100%; }
-  .band + .about { padding-top: 0; }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  #progress { margin-top: 14px; }
+  .how { margin-top: 12px; max-width: 66ch; }
+  .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 36px 48px; margin-top: 40px; }
+  .kinds h3 { font-size: 20px; margin-bottom: 14px; }
+  .kinds ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 12px 8px; }
+  .kinds li { font-size: 14px; line-height: 1.25; letter-spacing: -.01em; }
+  .kinds li:not(:has(a))::before { content: ''; display: block; aspect-ratio: 1; border: 1px dashed var(--link); }
+  .kinds li :global(a) { display: block; color: inherit; text-decoration: none; }
+  .kinds li :global(a:hover) { text-decoration: underline; }
+  .kinds li :global(svg) { display: block; width: 100%; aspect-ratio: 1; margin-bottom: 6px; background: var(--deep); }
+  .kinds li :global(line) { stroke: var(--coral); stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .kinds li :global(circle) { fill: #fff; }
+  .kinds li :global(polygon) { fill: var(--hill-3); }
+  #forget { margin-top: 36px; border-color: var(--link); }
+  #forget:hover { border-color: var(--ink); }
+  .sr, .kinds li :global(.sr) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   [hidden] { display: none !important; }
   .swipe { display: none; }
   /* On a phone the sky is wider than the screen, and the words shrink so it starts in view. */
@@ -107,13 +146,12 @@ import { W, H, STARS } from '../nothing/sky';
 </style>
 
 <script>
-  import { W, H, STARS, SKIES, BLIND, makeSky, findShape, blindShape, kindOf, links, hash, rng, type Sky, type Star } from '../nothing/sky';
-  import { myths } from '../nothing/myths';
+  import { W, H, SKIES, BLIND, makeSky, findShape, blindShape, links, rng, type Sky, type Star } from '../nothing/sky';
+  import { MOST, TOTAL, add, code, load as loadGuide, mythOf, opened, read, save, type Find } from '../nothing/guide';
 
   const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
   const svg = $<SVGSVGElement>('sky'), canvas = $<HTMLCanvasElement>('tiles');
   const intro = $('text').textContent!;
-  const MOST = 40;
   const show = (id: string, on: boolean) => $(id).toggleAttribute('hidden', !on);
   const shape = (tag: string, attrs: Record<string, string | number>) => {
     const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -122,6 +160,11 @@ import { W, H, STARS } from '../nothing/sky';
   };
 
   let day = '', sky: Sky = [], clicks: number[] = [], named = '', cursor = -1, run = 0;
+  // Storage can be blocked. The guide then lasts as long as the page does.
+  const KEY = 'nothing-here';
+  const stored = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+  const guide = loadGuide(stored());
+  let partner: Find | null = null; // the Door, when the Key is up on the same night, or the other way round
   let tiles: { sky: Sky; found: number[] | null }[] = [];
 
   const today = () => {
@@ -142,14 +185,13 @@ import { W, H, STARS } from '../nothing/sky';
     show('tonight', !now);
   }
 
-  // The link holds the date and the stars in the order they were joined: #2026-12-24.3-14-22
+  // A shared link is the find’s code after a #. Opening one does not put it in your guide.
   function readLink() {
-    const [, date, list] = location.hash.match(/^#(\d{4}-\d\d-\d\d)\.(\d+(?:-\d+)+)$/) ?? [];
-    const stars = (list ?? '').split('-').map(Number);
-    const ok = date && !Number.isNaN(Date.parse(date)) && stars.length <= MOST && stars.every((s) => s < STARS) && new Set(stars).size > 2;
-    clicks = [];
-    load(ok ? date : today());
-    if (ok) { clicks = stars; finish(); } else reset();
+    const find = read(location.hash.slice(1)), ok = !!find;
+    unname();
+    load(find?.day ?? today());
+    clicks = find?.clicks.slice() ?? [];
+    if (ok) finish(false); else reset();
     const xs = clicks.map((c) => sky[c].x);
     const middle = ok ? (Math.min(...xs) + Math.max(...xs)) / 2 / W : 0.5;
     const box = $('scroller');
@@ -157,12 +199,12 @@ import { W, H, STARS } from '../nothing/sky';
   }
 
   function draw() {
-    const on = new Set(clicks);
+    const on = new Set([...clicks, ...(partner?.clicks ?? [])]);
     [...$('stars').children].forEach((el, i) => {
       el.classList.toggle('on', on.has(i));
       el.setAttribute('r', String(on.has(i) ? Math.max(6, sky[i].size + 2) : i === cursor ? sky[i].size + 2 : sky[i].size));
     });
-    $('lines').replaceChildren(...links(clicks).map(([a, b]) => shape('line', { x1: sky[a].x, y1: sky[a].y, x2: sky[b].x, y2: sky[b].y })));
+    $('lines').replaceChildren(...[...links(clicks), ...links(partner?.clicks ?? [])].map(([a, b]) => shape('line', { x1: sky[a].x, y1: sky[a].y, x2: sky[b].x, y2: sky[b].y })));
     const pen = clicks.at(-1), aiming = !named && cursor >= 0 && pen !== undefined && cursor !== pen;
     show('reach', aiming);
     if (aiming) for (const [k, v] of Object.entries({ x1: sky[pen].x, y1: sky[pen].y, x2: sky[cursor].x, y2: sky[cursor].y })) $('reach').setAttribute(k, String(v));
@@ -170,19 +212,44 @@ import { W, H, STARS } from '../nothing/sky';
     show('cursor', ring !== undefined);
     if (ring !== undefined) { $('cursor').setAttribute('cx', String(sky[ring].x)); $('cursor').setAttribute('cy', String(sky[ring].y)); }
 
-    $('label').textContent = named;
-    if (named) {
-      const xs = clicks.map((c) => sky[c].x), ys = clicks.map((c) => sky[c].y);
-      const half = named.length * 8, low = Math.max(...ys) + 46;
-      $('label').setAttribute('x', String(Math.min(W - half, Math.max(half, (Math.min(...xs) + Math.max(...xs)) / 2))));
-      $('label').setAttribute('y', String(low < H - 50 ? low : Math.max(34, Math.min(...ys) - 24)));
+    // Two names at once: the higher shape gets its name above it, or beside it if there is no room.
+    const top = (stars: number[]) => Math.min(...stars.map((c) => sky[c].y));
+    const higher = !!partner && top(clicks) < top(partner.clicks);
+    write('label', named, clicks, higher);
+    write('other', partner?.name ?? '', partner?.clicks ?? [], !higher);
+    const door = partner && (named === 'The Door' ? clicks : partner.clicks);
+    show('doorway', !!door);
+    if (door) $('doorway').setAttribute('points', outline(door, sky));
+  }
+
+  function write(id: string, name: string, stars: number[], above: boolean) {
+    $(id).textContent = name;
+    if (!name) return;
+    const xs = stars.map((c) => sky[c].x), ys = stars.map((c) => sky[c].y);
+    const half = name.length * 8, low = Math.max(...ys) + 46;
+    const high = Math.min(...ys) - 24, beside = above && high < 34;
+    const right = Math.max(...xs) + half + 24;
+    const x = !beside ? (Math.min(...xs) + Math.max(...xs)) / 2 : right < W - half ? right : Math.min(...xs) - half - 24;
+    $(id).setAttribute('x', String(Math.min(W - half, Math.max(half, x))));
+    $(id).setAttribute('y', String(beside ? 44 : above || low >= H - 50 ? Math.max(34, high) : low));
+  }
+
+  /** Corners of a single loop, in order, however it was drawn. */
+  function outline(stars: number[], from: Sky) {
+    const edges = links(stars), walk = [stars[0]];
+    for (let next: number | undefined = stars[0]; next !== undefined;) {
+      const here: number = next;
+      next = edges.filter((e) => e.includes(here)).map(([a, b]) => (a === here ? b : a)).find((s) => !walk.includes(s));
+      if (next !== undefined) walk.push(next);
     }
+    return walk.map((s) => `${from[s].x},${from[s].y}`).join(' ');
   }
 
   function talk() {
     const n = unique().length;
     show('name', !!named);
     if (!named) {
+      show('new', false);
       show('score', false);
       show('test', false);
       $('text').textContent = n === 0 ? intro
@@ -207,6 +274,7 @@ import { W, H, STARS } from '../nothing/sky';
   function unname() {
     if (!named) return;
     named = '';
+    partner = null;
     run++;
     history.replaceState(null, '', location.pathname);
   }
@@ -223,18 +291,69 @@ import { W, H, STARS } from '../nothing/sky';
     talk();
   }
 
-  function finish() {
+  function finish(mine = true) {
     if (unique().length < 3) return;
-    const options = myths[kindOf(sky, clicks)];
-    const [name, story] = options[hash(unique().sort((a, b) => a - b).join()) % options.length];
+    const [name, story] = mythOf(sky, clicks);
     named = name;
     cursor = -1;
-    $('name').textContent = name;
-    $('text').textContent = story;
-    history.replaceState(null, '', `#${day}.${clicks.join('-')}`);
+    const fresh = mine && !guide.has(name), was = opened(guide);
+    if (mine) {
+      add(guide, { name, day, sky, clicks: clicks.slice() });
+      try { localStorage.setItem(KEY, save(guide)); } catch { /* see stored() */ }
+      showGuide();
+    }
+    const kept = guide.get(name);
+    if (opened(guide) && kept?.day === day && kept.clicks.join() === clicks.join())
+      partner = guide.get(name === 'The Door' ? 'The Key' : name === 'The Key' ? 'The Door' : '') ?? null;
+    $('name').textContent = partner ? 'The Door is open' : name;
+    $('text').textContent = partner
+      ? 'You found the Door and the Key on the same night, which has never happened before. There was somebody on the other side. They said they had only knocked to find out if anyone was in.'
+      : story;
+    $('new').textContent = partner && !was ? 'That is not in the field guide.' : 'New to your field guide.';
+    show('new', partner ? !was : fresh);
+    history.replaceState(null, '', `#${code(day, clicks)}`);
     draw();
     talk();
     test();
+  }
+
+  function showGuide() {
+    const n = guide.size;
+    for (const list of document.querySelectorAll<HTMLElement>('#guide ul')) {
+      const names = list.dataset.names!.split('|');
+      [...list.children].forEach((slot, i) => {
+        const find = guide.get(names[i]);
+        if (!find) {
+          const none = document.createElement('span');
+          none.className = 'sr';
+          none.textContent = 'Not found yet';
+          slot.replaceChildren(none);
+          return;
+        }
+        const link = document.createElement('a');
+        link.href = `#${code(find.day, find.clicks)}`;
+        link.append(picture(find), find.name.replace('The ', ''));
+        slot.replaceChildren(link);
+      });
+    }
+    $('progress').textContent = n === TOTAL ? `You found all ${TOTAL}. There is nothing left to find, which was also true when you started.`
+      : n ? `You have found ${n} of ${TOTAL}. The one you get depends on the shape you draw.`
+      : `There are ${TOTAL} constellations to find. The one you get depends on the shape you draw.`;
+    $('open-guide').textContent = `Field guide: ${n} of ${TOTAL}`;
+    show('open-guide', n > 0);
+    show('forget', n > 0);
+  }
+
+  function picture({ name, sky, clicks }: Find) {
+    const stars = [...new Set(clicks)].map((c) => sky[c]);
+    const xs = stars.map((s) => s.x), ys = stars.map((s) => s.y);
+    const [left, right, top, low] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const size = Math.max(right - left, low - top, 1) * 1.4;
+    const svg = shape('svg', { viewBox: `${(left + right - size) / 2} ${(top + low - size) / 2} ${size} ${size}`, 'aria-hidden': 'true' });
+    if (name === 'The Door' && opened(guide)) svg.append(shape('polygon', { points: outline(clicks, sky) }));
+    svg.append(...links(clicks).map(([a, b]) => shape('line', { x1: sky[a].x, y1: sky[a].y, x2: sky[b].x, y2: sky[b].y })));
+    svg.append(...stars.map((s) => shape('circle', { cx: s.x, cy: s.y, r: size * 0.035 })));
+    return svg;
   }
 
   const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
@@ -359,7 +478,7 @@ import { W, H, STARS } from '../nothing/sky';
     e.preventDefault();
   });
 
-  $('finish').addEventListener('click', finish);
+  $('finish').addEventListener('click', () => finish());
   $('undo').addEventListener('click', undo);
   $('clear').addEventListener('click', reset);
   $('where').addEventListener('click', () => $('test').scrollIntoView());
@@ -368,6 +487,18 @@ import { W, H, STARS } from '../nothing/sky';
     $('copy').textContent = done ? 'Copied' : 'Copy it from the address bar';
     setTimeout(() => ($('copy').textContent = 'Copy link'), 2000);
   });
+  $('open-guide').addEventListener('click', () => $('guide').scrollIntoView());
+  $('guide').addEventListener('click', (e) => {
+    if ((e.target as Element).closest('a')) document.querySelector('.top')!.scrollIntoView();
+  });
+  $('forget').addEventListener('click', () => {
+    if (!confirm('Empty your field guide? This cannot be undone.')) return;
+    guide.clear();
+    try { localStorage.removeItem(KEY); } catch { /* see stored() */ }
+    showGuide();
+    reset();
+  });
+  showGuide();
   addEventListener('hashchange', readLink);
   new ResizeObserver(paint).observe(canvas.parentElement!);
   readLink();
