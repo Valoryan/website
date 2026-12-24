@@ -6,6 +6,7 @@ Portfolio site. Astro, static output, hosted on Cloudflare.
 - Write in `src/content/{work,projects,notes}/*.md`. Set `draft: false` to publish an entry.
 - Name and links live in `src/site.ts`. The resume is `src/resume.ts`. The About page is `src/pages/about.astro`.
 - `/ski/` rates 13 ski areas against the drive. It is not in the menu: the skier on the home page hills leads there. Scoring is `src/ski/score.ts`, passes and their blocked dates are `src/ski/passes.ts` (redo them every fall), mountains are `src/ski/resorts.ts`.
+- The public site is https://eovergaard.com. It shows a construction page for any page marked `unfinished`, and for Work, Projects or Notes while they have nothing published. Take `unfinished` off `about.astro` and `resume.astro` once they are written.
 - `npm run check:launch` builds the public site and lists any `[placeholder]` text left.
 
 This repository is public, so anything committed here can be read, drafts included.

@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import Curve from '../components/Curve.astro';
 import Hills from '../components/Hills.astro';
 import List from '../components/List.astro';
-import { entries } from '../entries';
+import { entries, showDrafts } from '../entries';
 const [work, projects, notes] = await Promise.all([entries('work'), entries('projects'), entries('notes')]);
 ---
 <Base look="notebook">
@@ -31,11 +31,15 @@ const [work, projects, notes] = await Promise.all([entries('work'), entries('pro
   <div class="editorial">
     <div class="deep">
       <div class="wrap band cols">
-        <section>
+        {/* Drop this check and the stand-in below once the line is written. */}
+        {showDrafts ? <section>
           <h2 style="margin-bottom:20px">The person behind the charts</h2>
           <p class="lede">[One or two lines in your own voice: what you care about, and what people come to you for.]</p>
           <a class="more" href="/about/">About me</a>
-        </section>
+        </section> : <section>
+          <h2 style="margin-bottom:20px">The rest is still being built.</h2>
+          <p class="lede">Case studies, projects and notes will go up here as I finish them.</p>
+        </section>}
         {notes.length > 0 && (
           <section>
             <h2 style="margin-bottom:20px">Notes</h2>
