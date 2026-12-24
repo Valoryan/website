@@ -2,7 +2,15 @@
 // OnTheSnow's terms allow a person to ask, not a script.
 
 /** No numbers in here, so pasting the question back by mistake fills in nothing. */
-export const QUESTION = 'For Hunter, Belleayre, Mount Snow, Okemo and Stowe, from each latest snow report: how many runs are open out of the total, what is the mid-mountain snow depth in inches, what is the surface, and what date was the report updated? Answer in plain text with one line per mountain, written as name: open of total runs, depth in inches, surface, date.';
+export const QUESTION = `Give me the latest snow report for each of these: Hunter, Belleayre, Mount Snow, Okemo and Stowe. Answer in plain text, not cards or tables. For each one, put its name on its own line, then these lines, with inches for snow:
+Lifts open: open/total
+Runs open: open/total
+Mid depth: inches
+Percent of average depth: percent
+Surface: conditions
+Report updated: date
+Recent snowfall: each of the last five days by name, with inches
+Three day forecast: each day by name, with sky, high/low in F, wind in mph, and inches of snow`;
 
 const NAMES: Record<string, RegExp> = {
   hunter: /\bhunter\b/gi,
@@ -14,8 +22,12 @@ const NAMES: Record<string, RegExp> = {
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const DAY = 864e5;
 
-/** `share` is runs open, 0 to 1. `depth` is inches of snow, snowmaking included. */
-export interface Found { share: number | null; depth: number | null; surface: string | null; date: string | null; }
+export interface Forecast { sky: string; high: number | null; low: number | null; wind: number | null; snow: number | null; }
+/** `share` is runs open, 0 to 1. `depth` is inches of snow, snowmaking included. `snow` and `forecast` are by date. */
+export interface Found {
+  share: number | null; depth: number | null; date: string | null; surface: string | null;
+  lifts: [number, number] | null; average: number | null; snow: Record<string, number> | null; forecast: Record<string, Forecast> | null;
+}
 
 /** Every one of these mountains has more than 60 runs and fewer than 25 lifts, so a small total is not a run count. */
 const LEAST = 32;
@@ -93,13 +105,77 @@ function findDepth(text: string): number | null {
 
 const SURFACES = /\b(?:variable conditions|machine groomed|packed powder|hard ?pack(?:ed)?|loose granular|frozen granular|wet granular|wet packed snow|wet snow|spring conditions|corn snow|machine[- ]made snow|man-?made snow|powder|icy)\b/i;
 
-function readPart(part: string, today: string): Found | null {
-  // SkiGPT's report cards go on to past snowfall and a forecast. Those numbers and "Today"s are not about the report.
-  part = part.split(/\b(?:recent snowfall|(?:\d+|three)[- ]day forecast)\b/i)[0];
+const WEEK = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const DAY_NAME = new RegExp(`\\b(today|tonight|tomorrow|yesterday|${WEEK.join('|')}|(?:sun|mon|tues?|wed|thu(?:rs?)?|fri|sat)(?=\\.?[\\s:(–-]*\\d)|${MONTH}\\s+\\d{1,2})\\b`, 'gi');
+
+/** Split "Today 0 in, Wednesday 2 in" into a date and the words after it. Weekdays look back for snowfall, ahead for a forecast. */
+function byDay(text: string, today: string, ahead: boolean): [string, string][] {
+  const now = Date.parse(today), names = [...text.matchAll(DAY_NAME)], out: [string, string][] = [];
+  names.forEach((m, i) => {
+    const name = m[1].toLowerCase(), weekday = WEEK.findIndex((d) => d.startsWith(name.slice(0, 3)));
+    let then = now;
+    if (name === 'tonight') return;
+    if (name === 'tomorrow') then += DAY;
+    else if (name === 'yesterday') then -= DAY;
+    else if (name !== 'today' && weekday >= 0 && !/\d/.test(name)) {
+      const gap = (weekday - new Date(now).getUTCDay() + 7) % 7;
+      then += DAY * (ahead ? gap : gap && gap - 7);
+    } else if (name !== 'today') {
+      const read = takeDate(m[0], ahead ? new Date(now + 30 * DAY).toISOString().slice(0, 10) : today)[0];
+      if (!read) return;
+      then = Date.parse(read);
+    }
+    const date = new Date(then).toISOString().slice(0, 10);
+    // "Wednesday, Dec 23" names one day twice. The words follow the second name.
+    const words = text.slice(m.index + m[0].length, names[i + 1]?.index);
+    if (/[a-z\d]/i.test(words) && !out.some(([d]) => d === date)) out.push([date, words]);
+  });
+  return out;
+}
+
+function readSnow(text: string, today: string) {
+  const days = byDay(text, today, false).flatMap(([date, words]): [string, number][] => {
+    const m = words.match(/(\d+(?:\.\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+)?))?\s*(cm\b)?/i);
+    const inches = m && (Number(m[1]) + Number(m[2] ?? m[1])) / 2 / (m[3] ? 2.54 : 1);
+    return inches !== null && inches < 80 && date <= today ? [[date, inches]] : [];
+  });
+  return days.length ? Object.fromEntries(days) : null;
+}
+
+function readForecast(text: string, today: string) {
+  const days = byDay(text, today, true).flatMap(([date, words]): [string, Forecast][] => {
+    const temps = words.match(/(-?\d+)\s*°?\s*F?\s*\/\s*(-?\d+)/i), wind = words.match(/(\d+)\s*mph/i);
+    const snow = words.match(/(\d+(?:\.\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+)?))?\s*(?:["”″]|in\b|inch)/i);
+    if (!temps && !wind && !snow) return [];
+    const sky = words.match(/^[^a-z\d]*([a-z][a-z -]*[a-z])/i)?.[1].trim() ?? '';
+    return [[date, {
+      sky: sky.length <= 40 && !/^(?:high|low|wind)/i.test(sky) ? sky : '',
+      high: temps && Number(temps[1]), low: temps && Number(temps[2]), wind: wind && Number(wind[1]),
+      snow: snow && (Number(snow[1]) + Number(snow[2] ?? snow[1])) / 2,
+    }]];
+  });
+  return days.length ? Object.fromEntries(days) : null;
+}
+
+const RECENT = /\brecent snowfall\b/i, AHEAD = /\b(?:\d+|three)[- ]day forecast\b|\bforecast\s*[:\n]/i;
+
+function readPart(all: string, today: string): Found | null {
+  // The report comes first, then past snowfall, then a forecast. The numbers and "Today"s in those are not about the report.
+  const cut = (text: string, at: RegExp) => { const i = text.search(at); return i < 0 ? [text, ''] : [text.slice(0, i), text.slice(i).replace(at, ' ')]; };
+  const [before, ahead] = cut(all, AHEAD);
+  const [part, recent] = cut(before, RECENT);
   const depth = findDepth(part), surface = part.match(SURFACES)?.[0].toLowerCase().replace(/^./, (c) => c.toUpperCase()) ?? null;
   const [date, rest] = takeDate(NOISE.reduce((t, noise) => t.replace(noise, ' ; '), part).replace(/^[\s;]+/, ''), today);
-  const open = share(rest.replace(/^[\s;]+/, ''));
-  return open === null && depth === null ? null : { share: open, depth, surface, date };
+  const open = share(rest.replace(/^[\s;]+/, '').replace(/\b(?:percent|%) of (?:avg|average|normal)[^\d\n]*\d+\s*%?/gi, ' '));
+  const labeled = all.match(/\bupdated?\b[^\n]*/i);
+  const lift = part.match(/\blifts?\b[^\d\n]{0,20}\n*\s*(\d+)\s*(?:of|out of|\/)\s*(\d+)/i) ?? part.match(/(\d+)\s*(?:of|out of|\/)\s*(\d+)\s*(?:\w+\s+)?(?:chair)?lifts?\b/i);
+  const average = part.match(/(\d+)\s*%\s*of\s*(?:the\s+)?(?:avg|average|normal)/i) ?? part.match(/(?:percent|%) of (?:avg|average|normal)[^\d\n]*(\d+)/i);
+  const found: Found = {
+    share: open, depth, surface, date: (labeled && takeDate(labeled[0], today)[0]) ?? date,
+    lifts: lift && Number(lift[1]) <= Number(lift[2]) ? [Number(lift[1]), Number(lift[2])] : null,
+    average: average && Number(average[1]), snow: readSnow(recent, today), forecast: readForecast(ahead, today),
+  };
+  return open === null && depth === null && !found.lifts && !found.snow ? null : found;
 }
 
 /** What the answer says about each mountain. `today` is YYYY-MM-DD at the mountains. */
@@ -108,9 +184,8 @@ export function readAnswer(answer: string, today: string): Record<string, Found>
   const found: Record<string, Found> = {};
   // The first mention wins, and later ones only fill in what it left out.
   const add = (id: string, part: string) => {
-    const read = readPart(part, today), had = found[id];
-    if (!read) return;
-    found[id] = had ? { share: had.share ?? read.share, depth: had.depth ?? read.depth, surface: had.surface ?? read.surface, date: had.date ?? read.date } : read;
+    const read = readPart(part, today);
+    if (read) found[id] = Object.fromEntries(Object.entries(read).map(([key, value]) => [key, found[id]?.[key as keyof Found] ?? value])) as unknown as Found;
   };
 
   // A line about one mountain is the safest thing to read, whichever side of the name the numbers are on.

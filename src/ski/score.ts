@@ -11,6 +11,18 @@ export interface Hourly {
   wind_gusts_10m: (number | null)[];
 }
 
+/** What the mountain itself reported, where known. */
+export interface Report {
+  /** Share of runs open, 0 to 1. */
+  trails?: number | null;
+  /** Inches, snowmaking included. */
+  depth?: number | null;
+  /** Inches that fell, by date. */
+  snow?: Record<string, number> | null;
+  /** The day it was read. */
+  day?: string;
+}
+
 export interface Conditions {
   index: number;
   newSnow: number;
@@ -31,8 +43,9 @@ const inches = (cm: number) => cm / 2.54;
 const fahrenheit = (c: number) => c * 1.8 + 32;
 const mph = (kmh: number) => kmh / 1.609344;
 
-/** Score a day written as YYYY-MM-DD. `trails` is the share open, 0 to 1, and `reported` the depth in inches, if known. Null when the forecast does not cover the day. */
-export function conditions(h: Hourly, day: string, trails: number | null, reported: number | null = null): Conditions | null {
+/** Score a day written as YYYY-MM-DD. A report beats the weather model. Null when the forecast does not cover the day. */
+export function conditions(h: Hourly, day: string, report: Report = {}): Conditions | null {
+  const trails = report.trails ?? null;
   const at = (hour: number) => h.time.indexOf(`${day}T${String(hour).padStart(2, '0')}:00`);
   const open = at(9), noon = at(12), close = at(16);
   if (open < 0 || noon < 0 || close < 0) return null;
@@ -40,9 +53,17 @@ export function conditions(h: Hourly, day: string, trails: number | null, report
   const temps = known(skiing(h.temperature_2m)), feelsLike = known(skiing(h.apparent_temperature)), wind = known(skiing(h.wind_gusts_10m));
   if (!temps.length || !feelsLike.length || !wind.length) return null;
 
-  const newSnow = inches(sum(h.snowfall.slice(Math.max(0, noon - 71), noon + 1)));
+  // Three days of snow up to midday: as reported for days gone by, from the model for the rest.
+  let newSnow = 0;
+  const start = Math.max(0, noon - 71);
+  for (const date of new Set(h.time.slice(start, noon + 1).map((t) => t.slice(0, 10)))) {
+    const hours = h.snowfall.filter((_, i) => i >= start && i <= noon && h.time[i].startsWith(date));
+    const model = inches(sum(hours)), told = report.snow?.[date];
+    const share = told === undefined ? model : told * (hours.length / 24);
+    newSnow += date === report.day ? Math.max(model, share) : share; // today's report was written before the day was over
+  }
   const depth = h.snow_depth[open];
-  const base = reported ?? (depth === null || depth === undefined ? null : inches(depth * 100));
+  const base = report.depth ?? (depth === null || depth === undefined ? null : inches(depth * 100));
   const feels = fahrenheit(mean(feelsLike)), gusts = mph(Math.max(...wind)), rain = sum(skiing(h.rain));
 
   // Surface: a thaw or rain in the last two days, unless enough snow has fallen on top since.
