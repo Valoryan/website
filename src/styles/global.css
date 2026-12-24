@@ -5,7 +5,7 @@
 }
 /* Two halves of one site: notebook for work, editorial for the person. */
 .notebook { --ink: #0b1a3a; --link: #0a4fe0; --tint: #eaf1ff; --rule: #b9cdf5; --deep: #0b1a3a; --on-deep: #cfe0ff; }
-.editorial { --ink: #3b1230; --link: #a3204f; --tint: #ffd3db; --rule: #cdb9c6; --deep: #3b1230; --on-deep: #ffe3ea; }
+.editorial { --ink: #3b1230; --link: #a3204f; --tint: #ffd3db; --rule: #cdb9c6; --deep: #3b1230; --on-deep: #ffe3ea; --hill-1: #6b1f45; --hill-2: #a3204f; --hill-3: #ff7d92; }
 
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 html { scroll-behavior: smooth; }
