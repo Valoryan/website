@@ -31,3 +31,6 @@ export const passes: Pass[] = [
 
 export const isBlocked = (pass: Pass | undefined, id: string, date: string) =>
   !!pass && (pass.only?.includes(id) ?? true) && pass.blocked.some(([from, to]) => date >= from && date <= to);
+
+/** How many days the pass gives you at a mountain in a season: "7 days, shared with Pico" is 7. */
+export const daysOn = (pass: Pass | undefined, id: string) => Number(pass?.days[id]?.match(/^(\d+) days/)?.[1] ?? Infinity);

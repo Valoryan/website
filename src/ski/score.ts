@@ -102,8 +102,9 @@ export function conditions(h: Hourly, day: string, report: Report = {}): Conditi
 export const rating = (index: number) =>
   index >= 80 ? 'Excellent' : index >= 65 ? 'Good' : index >= 50 ? 'Fair' : index >= 35 ? 'Poor' : 'Bad';
 
-/** The rating a drive has to earn. A night away spreads the driving over two days, so it needs less. */
-export const needed = (minutes: number, overnight: boolean) => Math.min(95, Math.round(35 + (minutes / 60) * (overnight ? 4 : 8)));
+/** The rating a drive has to earn. Every extra day of skiing spreads the driving further, so it needs less,
+ *  but a stay has to be at least fair (50) or a long enough one would make bad snow look worth it. */
+export const needed = (minutes: number, days = 1) => Math.max(days > 1 ? 50 : 0, Math.min(95, Math.round(35 + ((minutes / 60) * 8) / days)));
 
 export type Verdict = 'Worth it' | 'Close call' | 'Skip it';
 export const verdict = (index: number, need: number): Verdict => (index >= need ? 'Worth it' : index >= need - 8 ? 'Close call' : 'Skip it');
