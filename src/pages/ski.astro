@@ -1,0 +1,275 @@
+---
+// Not in the menu: reach it at /ski/. Scoring is in src/ski/score.ts, data in src/ski/sources.ts.
+import Base from '../layouts/Base.astro';
+import { resorts } from '../ski/resorts';
+import { WEIGHTS } from '../ski/score';
+const days = [0, 1, 2, 3, 4, 5, 6];
+---
+<Base title="Worth the drive?" description="Ski conditions at five mountains, weighed against the drive." look="notebook" hidden>
+  <div class="tint band top"><div class="wrap">
+    <h1>Worth the drive?</h1>
+    <form id="form">
+      <label class="from">Starting from
+        <input id="start" name="start" autocomplete="off" placeholder="Town, neighborhood or ZIP" required />
+      </label>
+      <button class="main">Check drives</button>
+      <button type="button" id="here">Use my location</button>
+      <label>Day <select id="day"></select></label>
+      <label>Trip
+        <select id="trip"><option value="day">Day trip</option><option value="overnight">Staying over</option></select>
+      </label>
+    </form>
+    <p id="status" class="small" role="status"></p>
+  </div></div>
+
+  <div class="wrap band">
+    <div aria-live="polite">
+      <h2 id="answer">Checking five mountains…</h2>
+      <p id="because" class="lede"></p>
+    </div>
+    <noscript><p>This page needs JavaScript to fetch the weather and driving times.</p></noscript>
+
+    <ol id="mountains" hidden>
+      {resorts.map((r) => (
+        <li data-id={r.id}>
+          <div class="who">
+            <h3>{r.name}</h3>
+            <p>{r.state}</p>
+            <p class="drive"><strong data-is="time"></strong> <span data-is="miles"></span></p>
+          </div>
+          <div class="rate">
+            <p class="score"><strong data-is="index"></strong> <span data-is="rating"></span></p>
+            <div class="meter" data-is="meter" role="img"><i data-is="fill"></i><b data-is="need"></b></div>
+            <p><strong class="verdict" data-is="verdict"></strong> <span data-is="why"></span></p>
+            <p class="links"><a data-is="route" href="https://www.google.com/maps">Directions with live traffic</a></p>
+          </div>
+          <dl>
+            <div><dt>New snow, 3 days</dt><dd data-is="snow"></dd></div>
+            <div><dt>Natural base</dt><dd data-is="base"></dd></div>
+            <div><dt>Surface</dt><dd data-is="surface"></dd></div>
+            <div><dt>On the hill</dt><dd data-is="weather"></dd></div>
+            <div><dt><label for={`trails-${r.id}`}>Trails open</label></dt><dd><input id={`trails-${r.id}`} data-trails={r.id} type="number" inputmode="numeric" min="0" max="100" placeholder="?" /> % <span class="hint">from <a href={r.report}>its report</a></span></dd></div>
+          </dl>
+        </li>
+      ))}
+    </ol>
+    <p id="key" class="small" hidden><b class="mark"></b> The coral line is the rating a drive that long has to earn. Add the share of trails open to sharpen a rating. It is kept for three days, in this browser only.</p>
+  </div>
+
+  <section id="week" class="tint band" hidden><div class="wrap">
+    <h2>The week ahead</h2>
+    <p class="small">Conditions index by day. A check means it earns the drive from your starting point. Pick a day to see it above.</p>
+    <div class="scroller"><table>
+      <thead><tr><th scope="col">Mountain</th>{days.map((d) => <th scope="col"><button data-day={d}></button></th>)}</tr></thead>
+      <tbody>{resorts.map((r) => <tr data-row={r.id}><th scope="row">{r.name}</th>{days.map(() => <td></td>)}</tr>)}</tbody>
+    </table></div>
+  </div></section>
+
+  <div class="wrap band"><div class="prose">
+    <h2>How the index works</h2>
+    <p>Each mountain gets 0 to 100 for the day: {WEIGHTS.trails} points for trails open, {WEIGHTS.newSnow} for new snow, and {WEIGHTS.base} each for the natural base, the surface, and the weather while you ski. Rain, extreme wind or no trails at all cap the total. Until you fill in the trails, the other parts are scaled up to cover them.</p>
+    <p>A day trip has to earn 35 points plus 8 for every hour of driving each way. Staying over drops that to 4 an hour.</p>
+    <h3>What it can’t see</h3>
+    <ul>
+      <li>Snowmaking. The base is a weather model’s estimate of natural snow, so early in the season the trails can be much better than it says. Filling in the trails helps.</li>
+      <li>Trails and lifts. The mountains publish them, but not in a way a page like this may read.</li>
+      <li>Traffic. Drive times assume clear roads, and are the route service’s own times cut by 15%, because it drives highways slowly. The directions link has live traffic.</li>
+    </ul>
+    <p class="small">Weather data by <a href="https://open-meteo.com/">Open-Meteo</a>. Driving times by <a href="https://project-osrm.org/">OSRM</a>, using <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Your starting point is sent to the first two to look it up, and is remembered only in this browser.</p>
+  </div></div>
+</Base>
+
+<style>
+  .top { padding-bottom: 28px; }
+  form { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin-top: 28px; }
+  label { display: grid; gap: 4px; font-weight: 600; font-size: 15px; }
+  .from { flex: 1 1 260px; }
+  input, select, form button { height: 48px; padding: 0 14px; font: inherit; font-size: 17px; color: var(--ink); background: #fff; border: 1px solid var(--link); border-radius: 4px; }
+  input, select { font-weight: 400; width: 100%; }
+  form button { font-weight: 600; cursor: pointer; }
+  form button.main { background: var(--deep); border-color: var(--deep); color: #fff; }
+  .small { font-size: 15px; }
+  #status { margin-top: 12px; min-height: 1.6em; }
+  #because { margin-top: 10px; max-width: 60ch; }
+
+  ol { list-style: none; margin: 36px 0 0; padding: 0; }
+  ol > li { border-top: 1px solid var(--rule); padding-block: 26px; display: grid; grid-template-columns: 1fr 1.5fr 1.7fr; gap: 16px 40px; }
+  .drive { margin-top: 8px; }
+  .score strong { font-size: 40px; line-height: 1; font-weight: 800; }
+  .meter { position: relative; height: 12px; margin-block: 10px 12px; background: var(--tint); border-radius: 4px; }
+  .meter i { position: absolute; inset: 0 auto 0 0; background: var(--hill-2); border-radius: 4px; }
+  .meter b { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; background: var(--coral); box-shadow: 0 0 0 2px #fff; }
+  .mark { display: inline-block; width: 4px; height: 16px; margin-right: 6px; background: var(--coral); vertical-align: -2px; }
+  dl { margin: 0; font-size: 15px; }
+  dl div { display: grid; grid-template-columns: 130px 1fr; gap: 12px; padding-block: 2px; }
+  dd { margin: 0; font-weight: 600; }
+  dt label { font-weight: inherit; display: inline; }
+  dd input { width: 68px; height: 36px; padding: 0 8px; font-size: 16px; }
+  .hint { font-weight: 400; margin-left: 6px; }
+  .links { margin-top: 6px; font-size: 15px; }
+  .links a { display: inline-block; padding-block: 8px; margin-right: 24px; }
+
+  .scroller { overflow-x: auto; margin-top: 20px; }
+  table { border-collapse: separate; border-spacing: 2px; width: 100%; min-width: 640px; font-variant-numeric: tabular-nums; }
+  tbody th { text-align: left; padding-right: 16px; }
+  thead th:first-child { text-align: left; }
+  td { height: 44px; text-align: center; background: #fff; }
+  thead button { width: 100%; min-height: 44px; font: inherit; font-weight: 600; color: inherit; background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; }
+  thead button:hover { text-decoration: underline; }
+  thead button[aria-pressed='true'] { border-color: var(--coral); }
+  .prose h2:first-child { margin-top: 0; }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 860px) {
+    ol > li { grid-template-columns: 1fr; }
+    form button, form label { flex: 1 1 130px; }
+    form .from { flex-basis: 100%; }
+  }
+</style>
+
+<script>
+  import { resorts } from '../ski/resorts';
+  import { conditions, needed, rating, verdict, type Hourly } from '../ski/score';
+  import { drives, findPlace, NYC, weather, type Drive, type Place } from '../ski/sources';
+
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const start = $<HTMLInputElement>('start'), daySelect = $<HTMLSelectElement>('day'), trip = $<HTMLSelectElement>('trip');
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-day]')];
+
+  let place = NYC, hourly: Record<string, Hourly> = {}, driving: Record<string, Drive> = {};
+  let days: string[] = [], day = '', loaded = 0, search = 0;
+
+  // The mountains are all on Eastern time, whatever the visitor's clock says.
+  const eastern = (when: number | Date) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(when).map((x) => [x.type, x.value]));
+    return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) };
+  };
+  const nice = (date: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(new Date(`${date}T12:00Z`));
+  const long = (minutes: number) => {
+    const m = Math.round(minutes / 5) * 5;
+    return [m >= 60 && `${Math.floor(m / 60)} hr`, (m % 60 || m < 60) && `${m % 60} min`].filter(Boolean).join(' ');
+  };
+  const depth = (n: number) => (n < 0.1 ? 'None' : n < 1 ? 'Under 1 in' : `${Math.round(n)} in`);
+
+  // Trails open, typed in from the mountain's report. Good for three days, then it has to be read again.
+  let typed: Record<string, { share: number; when: number }> = {};
+  try { typed = JSON.parse(localStorage.getItem('ski-trails')!) ?? {}; } catch { /* nothing typed yet */ }
+  const trailsAt = (id: string) => (typed[id] && Date.now() - typed[id].when < 3 * 864e5 ? typed[id].share : null);
+
+  function rate(id: string, date: string) {
+    const now = hourly[id] && conditions(hourly[id], date, trailsAt(id));
+    const drive = driving[id];
+    if (!now || !drive) return null;
+    const need = needed(drive.minutes, trip.value === 'overnight');
+    return { id, now, drive, need, margin: now.index - need, verdict: verdict(now.index, need) };
+  }
+
+  function show() {
+    if (!days.length || !Object.keys(driving).length) return;
+    const rated = resorts.map((r) => rate(r.id, day)).filter((r) => r !== null).sort((a, b) => b.margin - a.margin);
+    const when = day === days[0] ? 'today' : day === days[1] ? 'tomorrow' : `on ${nice(day, { weekday: 'long' })}`;
+    const best = rated[0], name = (id: string) => resorts.find((r) => r.id === id)!.name;
+
+    if (!best) { $('answer').textContent = 'No forecast for that day yet'; $('because').textContent = ''; return; }
+    $('answer').textContent = best.verdict === 'Worth it' ? `Go to ${name(best.id)} ${when}`
+      : best.verdict === 'Close call' ? `${name(best.id)} is a close call ${when}` : `Nothing is worth the drive ${when}`;
+    $('because').textContent = `${best.verdict === 'Skip it' ? `${name(best.id)} comes closest. It` : 'It'} rates ${best.now.index}, and a ${long(best.drive.minutes)} drive has to earn ${best.need}.`;
+
+    for (const { id, now, drive, need, verdict: v } of rated) {
+      const row = document.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
+      const part = (key: string) => row.querySelector<HTMLElement>(`[data-is="${key}"]`)!;
+      const put = (key: string, text: string) => { part(key).textContent = text; };
+      put('time', long(drive.minutes));
+      put('miles', `${Math.round(drive.miles)} miles${drive.estimated ? ', rough estimate' : ''}`);
+      put('index', String(now.index));
+      put('rating', rating(now.index));
+      put('verdict', `${v === 'Worth it' ? '✓' : v === 'Close call' ? '≈' : '✕'} ${v}.`);
+      put('why', `This drive has to earn ${need}.`);
+      part('fill').style.width = `${now.index}%`;
+      part('need').style.left = `${need}%`;
+      part('meter').setAttribute('aria-label', `Rated ${now.index} out of 100. The drive needs ${need}.`);
+      put('snow', depth(now.newSnow));
+      put('base', now.base === null ? 'Unknown' : `${depth(now.base)}${now.base < 0.1 ? '' : ', modeled'}`);
+      put('surface', now.surface);
+      put('weather', `Feels like ${Math.round(now.feels)}°F, gusts ${Math.round(now.gusts)} mph${now.rain > 0.5 ? ', rain' : ''}`);
+      const to = resorts.find((r) => r.id === id)!;
+      (part('route') as HTMLAnchorElement).href = `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', origin: `${place.lat},${place.lon}`, destination: `${to.lat},${to.lon}`, travelmode: 'driving' })}`;
+      $('mountains').append(row);
+    }
+
+    buttons.forEach((b, i) => { b.textContent = `${nice(days[i], { weekday: 'short' })} ${Number(days[i].slice(8))}`; b.setAttribute('aria-pressed', String(days[i] === day)); });
+    for (const r of resorts) {
+      document.querySelectorAll<HTMLElement>(`[data-row="${r.id}"] td`).forEach((cell, i) => {
+        const one = rate(r.id, days[i]);
+        cell.textContent = one ? `${one.now.index}${one.verdict === 'Worth it' ? ' ✓' : ''}` : '–';
+        cell.style.background = `color-mix(in oklab, var(--hill-3) ${one?.now.index ?? 0}%, #fff)`;
+      });
+    }
+    for (const id of ['mountains', 'key', 'week']) $(id).hidden = false;
+  }
+
+  async function loadWeather() {
+    hourly = await weather();
+    loaded = Date.now();
+    const { date, hour } = eastern(loaded);
+    days = [...new Set(hourly[resorts[0].id].time.map((t) => t.slice(0, 10)))].filter((d) => d >= date).slice(0, 7);
+    if (!days.includes(day)) day = days[hour < 12 ? 0 : 1];
+    daySelect.replaceChildren(...days.map((d, i) => new Option(i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : nice(d, { weekday: 'long', month: 'short', day: 'numeric' }), d, d === day, d === day)));
+  }
+
+  async function goFrom(find: () => Promise<Place | null>) {
+    const mine = ++search;
+    $('status').textContent = 'Finding the way…';
+    try {
+      const found = await find();
+      if (mine !== search) return;
+      if (!found) { $('status').textContent = 'I can’t find that place. Try a town with its state, or a ZIP code.'; return; }
+      const times = await drives(found);
+      if (mine !== search) return;
+      [place, driving] = [found, times];
+      start.value = found.name;
+      localStorage.setItem('ski-from', JSON.stringify(found));
+      $('status').textContent = Object.values(times).some((d) => d.estimated) ? `From ${found.name}. The route service is down, so drive times are rough.` : `From ${found.name}. Drive times are one way, without traffic.`;
+      show();
+    } catch {
+      if (mine === search) $('status').textContent = 'The place search is not answering. Try again in a minute.';
+    }
+  }
+
+  const refresh = () => loadWeather().then(show, (error) => {
+    if (loaded) return;
+    const limit = error.message === 'limit';
+    $('answer').textContent = limit ? 'No more weather for now' : 'The weather service is not answering';
+    $('because').textContent = limit ? 'The free weather service limits requests from each network, and this one has used them up. Try again later, or from another connection.' : 'Reload the page in a minute to try again.';
+  });
+
+  $('form').addEventListener('submit', (e) => { e.preventDefault(); goFrom(async () => (start.value === place.name ? place : findPlace(start.value))); });
+  $('here').addEventListener('click', () => {
+    $('status').textContent = 'Asking for your location…';
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => goFrom(async () => ({ name: 'My location', lat: coords.latitude, lon: coords.longitude })),
+      () => { $('status').textContent = 'Your browser did not share a location. Type a town or ZIP code instead.'; },
+    );
+  });
+  const pick = (d: string) => { day = daySelect.value = d; show(); };
+  daySelect.addEventListener('change', () => pick(daySelect.value));
+  trip.addEventListener('change', show);
+  document.querySelectorAll<HTMLInputElement>('[data-trails]').forEach((input) => {
+    const id = input.dataset.trails!, share = trailsAt(id);
+    if (share !== null) input.value = String(Math.round(share * 100));
+    input.addEventListener('change', () => {
+      if (!input.checkValidity()) { input.reportValidity(); return; }
+      if (input.value === '') delete typed[id];
+      else typed[id] = { share: Number(input.value) / 100, when: Date.now() };
+      localStorage.setItem('ski-trails', JSON.stringify(typed));
+      show();
+    });
+  });
+  buttons.forEach((b, i) => b.addEventListener('click', () => pick(days[i])));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - loaded > 30 * 60000) refresh(); });
+
+  let saved = NYC;
+  try { saved = JSON.parse(localStorage.getItem('ski-from')!) ?? NYC; } catch { /* first visit */ }
+  goFrom(async () => saved);
+  refresh();
+</script>

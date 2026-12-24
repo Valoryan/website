@@ -5,6 +5,7 @@ Portfolio site. Astro, static output, hosted on Cloudflare.
 - `npm install`, then `npm run dev` to see everything, drafts included.
 - Write in `src/content/{work,projects,notes}/*.md`. Set `draft: false` to publish an entry.
 - Name and links live in `src/site.ts`. The resume is `src/resume.ts`. The About page is `src/pages/about.astro`.
+- `/ski/` rates five ski areas against the drive. It is not in the menu. Scoring is `src/ski/score.ts`, mountains are `src/ski/resorts.ts`.
 - `npm run check:launch` builds the public site and lists any `[placeholder]` text left.
 
 This repository is public, so anything committed here can be read, drafts included.
