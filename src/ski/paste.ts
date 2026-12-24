@@ -16,53 +16,83 @@ const DAY = 864e5;
 
 export interface Found { share: number; date: string | null; }
 
-/** Every one of these mountains has more than 60 runs and fewer than 25 lifts, so a small total is a lift count or a date like 12/24. */
+/** Every one of these mountains has more than 60 runs and fewer than 25 lifts, so a small total is not a run count. */
 const LEAST = 32;
 
-function share(text: string): number | null {
-  const pairs = [...text.matchAll(/(\d+)\s*(?:of|out of|\/)\s*(?:the\s+|its\s+)?(\d+)(?![\d/])(\s*(?:\w+\s+)?(?:lifts?|km|acres|miles))?/gi)]
-    .filter((m) => !m[3] && Number(m[2]) >= LEAST && Number(m[1]) <= Number(m[2]))
-    // "Lifts: 5 of 12" says so before the numbers instead of after.
-    .filter((m) => !/\b(?:lifts?|km|acres|miles)(?: (?:open|running))?\W*$/i.test(text.slice(0, m.index)));
-  const best = pairs.find((m) => /^\s*(?:\w+\s+)?(?:runs?|trails?)/i.test(text.slice(m.index + m[0].length)))
-    ?? pairs.find((m) => /(?:runs?|trails?)[^.\d]*$/i.test(text.slice(0, m.index))) ?? pairs.find((m) => !m[0].includes('/')) ?? pairs[0];
-  if (best) return Number(best[1]) / Number(best[2]);
-  const row = text.match(/\|\s*(\d+)\s*\|\s*(\d+)\s*\|/); // a table: | Hunter | 11 | 68 |
-  if (row && Number(row[2]) >= LEAST && Number(row[1]) <= Number(row[2])) return Number(row[1]) / Number(row[2]);
-  const percent = text.match(/(\d+(?:\.\d+)?)\s*%/);
-  return percent && Number(percent[1]) <= 100 ? Number(percent[1]) / 100 : null;
+// Numbers that are never runs: lifts, depths, temperatures, distances, clock times, list numbering.
+const NOISE = [
+  /^\s*\d+[.)]\s+/gm,
+  /\d+\s*(?:of|out of|\/)\s*\d+\s*(?:\w+\s+)?(?:chair)?lifts?\b/gi,
+  /\b(?:chair)?lifts?(?:\s+(?:open|running|operating))?\s*[:\-–]?\s*\d+(?:\s*(?:of|out of|\/)\s*\d+)?/gi,
+  /\d+\s*(?:chair)?lifts?\b/gi,
+  /\d{1,2}:\d\d(?:\s*[ap]\.?m\b\.?)?/gi,
+  /(?:\d+(?:\.\d+)?\s*(?:[-–]|to)\s*)?\d+(?:\.\d+)?\s*(?:["”″°]|(?:in|inch|inches|cm|ft|feet|mph|km|miles?|acres?|hours?|hrs?|minutes?|mins?|[ap]m)\b)/gi,
+];
+
+const MONTH = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?';
+const DATES: [RegExp, (m: RegExpMatchArray) => [number, number, string?]][] = [
+  [/\b(20\d\d)-(\d\d)-(\d\d)\b/i, (m) => [Number(m[2]) - 1, Number(m[3]), m[1]]],
+  [new RegExp(`\\b${MONTH}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s+(20\\d\\d)\\b)?`, 'i'), (m) => [MONTHS.indexOf(m[1].toLowerCase()), Number(m[2]), m[3]]],
+  [new RegExp(`\\b(3[01]|[12]\\d|0?[1-9])(?:st|nd|rd|th)? ${MONTH}(?![a-z])(?:,? (20\\d\\d)\\b)?`, 'i'), (m) => [MONTHS.indexOf(m[2].toLowerCase()), Number(m[1]), m[3]]],
+  [/(?<![\d/])(1[0-2]|0?[1-9])\/(3[01]|[12]\d|0?[1-9])(?:\/((?:20)?\d\d))?(?![\d/])/, (m) => [Number(m[1]) - 1, Number(m[2]), m[3] && (m[3].length === 2 ? `20${m[3]}` : m[3])]],
+];
+
+/** Take the date out of the text, so its numbers can't be mistaken for runs. */
+function takeDate(text: string, today: string): [string | null, string] {
+  const now = Date.parse(today), iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+  let date: string | null = null;
+  for (const [pattern, read] of DATES) {
+    for (let m = text.match(pattern); m; m = text.match(pattern)) {
+      const [month, day, year] = read(m);
+      // With no year, take the latest one that is not in the future.
+      const then = Date.UTC(Number(year ?? today.slice(0, 4)), month, day);
+      date ??= iso(!year && then > now ? Date.UTC(Number(today.slice(0, 4)) - 1, month, day) : then);
+      text = text.replace(m[0], ' ; ');
+    }
+  }
+  date ??= /\byesterday\b/i.test(text) ? iso(now - DAY) : /\btoday\b/i.test(text) ? today : null;
+  return [date, text];
 }
 
-function date(text: string, today: string): string | null {
-  const now = Date.parse(today);
-  const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
-  const full = text.match(/\b20\d\d-\d\d-\d\d\b/);
-  if (full && !Number.isNaN(Date.parse(full[0]))) return full[0];
-  let month = -1, day = 0;
-  const words = text.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})\b/i);
-  // 12/24 is a date only if it is not the trail count, which comes first.
-  const slashes = [...text.matchAll(/\b(1[0-2]|0?[1-9])\/(3[01]|[12]\d|0?[1-9])(?:\/(?:20)?\d\d)?\b/g)].at(-1);
-  if (words) [month, day] = [MONTHS.indexOf(words[1].toLowerCase()), Number(words[2])];
-  else if (/\byesterday\b/i.test(text)) return iso(now - DAY);
-  else if (/\btoday\b/i.test(text)) return today;
-  else if (slashes && /\d+\s*(?:of|out of|\/|\|)\s*\d+|%/.test(text.slice(0, slashes.index))) [month, day] = [Number(slashes[1]) - 1, Number(slashes[2])];
-  if (month < 0) return null;
-  // No year is given, so take the latest one that is not in the future.
-  const year = Number(today.slice(0, 4)), then = Date.UTC(year, month, day);
-  return iso(then > now ? Date.UTC(year - 1, month, day) : then);
+function share(text: string): number | null {
+  const of = (open: number, total: number) => (total >= LEAST && open <= total ? open / total : null);
+  const pairs = [...text.matchAll(/(\d+)\s*(?:of|out of|\/)\s*(?:the\s+|its\s+)?(\d+)/gi)].map((m) => of(Number(m[1]), Number(m[2]))).filter((n) => n !== null);
+  if (pairs.length) return pairs[0];
+  if (/(\d+)\s*(?:of|out of)\s*(?:the\s+|its\s+)?\d+/i.test(text)) return null; // like "60 of 50"
+
+  const percents = [...text.matchAll(/(\d+(?:\.\d+)?)\s*%(?!\s*chance)/gi)].map((m) => Number(m[1])).filter((n) => n <= 100);
+  text = text.replace(/\d+(?:\.\d+)?\s*%/g, ' ');
+  const shut = text.match(/(\d+)\s*(?:runs?\s+|trails?\s+)?closed/i);
+  if (shut) text = text.replace(shut[0], ' ');
+  // Two numbers left, in any wording or as table cells, are open and total. More than two would be a guess.
+  const numbers = [...text.matchAll(/\d+/g)].map((m) => Number(m[0]));
+  if (numbers.length === 2) { const both = of(Math.min(...numbers), Math.max(...numbers)); if (both !== null) return both; }
+  if (numbers.length === 1 && shut) { const both = of(numbers[0], numbers[0] + Number(shut[1])); if (both !== null) return both; }
+  if (percents.length === 1) return percents[0] / 100;
+  if (/\b(?:no|none|zero|0)\s+(?:of\s+(?:the|its)\s+)?(?:runs\s+|trails\s+)?(?:are\s+)?open\b/i.test(text)) return 0;
+  if (/^\W*(?:(?:mountain|resort)\b\W*)?(?:is\s+)?(?:temporarily\s+|currently\s+)?closed\b/i.test(text)) return 0;
+  return null;
+}
+
+function readPart(part: string, today: string): Found | null {
+  const [date, rest] = takeDate(NOISE.reduce((t, noise) => t.replace(noise, ' ; '), part).replace(/^[\s;]+/, ''), today);
+  const open = share(rest.replace(/^[\s;]+/, ''));
+  return open === null ? null : { share: open, date };
 }
 
 /** What the answer says about each mountain. `today` is YYYY-MM-DD at the mountains. */
 export function readAnswer(answer: string, today: string): Record<string, Found> {
-  const text = answer.replace(/[*_`]/g, '');
-  const named = Object.entries(NAMES).flatMap(([id, name]) => [...text.matchAll(name)].map((m) => ({ id, at: m.index, end: m.index + m[0].length }))).sort((a, b) => a.at - b.at);
+  const text = answer.replace(/[*_`]/g, '').replace(/\u00a0/g, ' ');
   const found: Record<string, Found> = {};
-  named.forEach(({ id, end }, i) => {
-    if (found[id]) return;
-    // A mountain's part runs until a different mountain is named.
-    const part = text.slice(end, named.slice(i + 1).find((n) => n.id !== id)?.at);
-    const open = share(part);
-    if (open !== null) found[id] = { share: open, date: date(part, today) };
-  });
+  const add = (id: string, part: string) => { const read = found[id] ? null : readPart(part, today); if (read) found[id] = read; };
+
+  // A line about one mountain is the safest thing to read, whichever side of the name the numbers are on.
+  for (const line of text.split('\n')) {
+    const ids = Object.keys(NAMES).filter((id) => line.search(NAMES[id]) >= 0);
+    if (ids.length === 1) add(ids[0], line.replace(NAMES[ids[0]], ' '));
+  }
+  // Otherwise a mountain's part runs from its name until a different one is named.
+  const named = Object.entries(NAMES).flatMap(([id, name]) => [...text.matchAll(name)].map((m) => ({ id, at: m.index, end: m.index + m[0].length }))).sort((a, b) => a.at - b.at);
+  named.forEach(({ id, end }, i) => add(id, text.slice(end, named.slice(i + 1).find((n) => n.id !== id)?.at)));
   return found;
 }

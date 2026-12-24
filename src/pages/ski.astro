@@ -20,6 +20,16 @@ const days = [0, 1, 2, 3, 4, 5, 6];
       </label>
     </form>
     <p id="status" class="small" role="status"></p>
+    <div id="fill">
+      <div class="ask" id="paste">
+        <a id="ask" class="button" href="https://chat.onthesnow.com/" target="_blank" rel="noopener noreferrer">Copy question, open SkiGPT</a>
+        <label>Trails open: paste SkiGPT’s answer <textarea id="reply" rows="1"></textarea></label>
+        <button type="button" id="update" class="button">Update ratings</button>
+      </div>
+      <p id="thanks" hidden>Thanks for the trail report! The ratings are up to date.</p>
+      <p id="filled" class="small" role="status">Paste the question into SkiGPT, then bring back what it says.</p>
+      <button type="button" id="again" hidden>Paste another answer</button>
+    </div>
   </div></div>
 
   <div class="wrap band">
@@ -28,15 +38,6 @@ const days = [0, 1, 2, 3, 4, 5, 6];
       <p id="because" class="lede"></p>
     </div>
     <noscript><p>This page needs JavaScript to fetch the weather and driving times.</p></noscript>
-
-    <div id="fill" hidden>
-      <h3>Add today’s trails</h3>
-      <div class="ask">
-        <a id="ask" class="button" href="https://chat.onthesnow.com/" target="_blank" rel="noopener noreferrer">Copy question, open SkiGPT</a>
-        <label>Paste its answer here <textarea id="reply" rows="1"></textarea></label>
-      </div>
-      <p id="filled" class="small" role="status">Paste the question into SkiGPT, then bring back what it says.</p>
-    </div>
 
     <ol id="mountains" hidden>
       {resorts.map((r) => (
@@ -102,10 +103,12 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   #status { margin-top: 12px; min-height: 1.6em; }
   #because { margin-top: 10px; max-width: 60ch; }
 
-  #fill { margin-top: 32px; }
-  .ask { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin-block: 12px 8px; }
+  #fill { margin-top: 16px; padding-top: 20px; border-top: 1px solid var(--rule); }
+  .ask { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin-bottom: 8px; }
+  #thanks { font-size: 20px; font-weight: 700; }
+  #again { min-height: 44px; margin-top: 8px; padding: 0 16px; font: inherit; font-weight: 600; color: var(--ink); background: #fff; border: 1px solid var(--link); border-radius: 4px; cursor: pointer; }
   .ask label { flex: 1 1 260px; }
-  .button { display: inline-flex; align-items: center; height: 48px; padding: 0 16px; font-weight: 600; color: #fff; background: var(--deep); border-radius: 4px; text-decoration: none; }
+  .button { display: inline-flex; align-items: center; justify-content: center; border: 0; font-family: inherit; font-size: 17px; cursor: pointer; height: 48px; padding: 0 16px; font-weight: 600; color: #fff; background: var(--deep); border-radius: 4px; text-decoration: none; }
   .button:hover { text-decoration: underline; }
   textarea { display: block; width: 100%; height: 48px; padding: 10px 14px; font: inherit; font-size: 17px; font-weight: 400; color: var(--ink); background: #fff; border: 1px solid var(--link); border-radius: 4px; resize: vertical; }
   .note { display: block; font-weight: 400; }
@@ -142,7 +145,8 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   @media (max-width: 860px) {
     ol > li { grid-template-columns: 1fr; }
     form button, form label { flex: 1 1 130px; }
-    form .from { flex-basis: 100%; }
+    form .from, .ask label { flex-basis: 100%; }
+    .ask .button { flex: 1 1 130px; }
   }
 </style>
 
@@ -241,7 +245,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
         cell.style.background = `color-mix(in oklab, var(--hill-3) ${one?.now.index ?? 0}%, #fff)`;
       });
     }
-    for (const id of ['fill', 'mountains', 'key', 'week']) $(id).hidden = false;
+    for (const id of ['mountains', 'key', 'week']) $(id).hidden = false;
   }
 
   async function loadWeather() {
@@ -305,25 +309,43 @@ const days = [0, 1, 2, 3, 4, 5, 6];
     );
   });
   const reply = $<HTMLTextAreaElement>('reply');
+  /** Swap the box for a thank you, or back again. */
+  function thank(on: boolean) {
+    $('paste').hidden = on;
+    $('thanks').hidden = $('again').hidden = !on;
+    $(on ? 'again' : 'reply').focus({ preventScroll: true });
+  }
   function fill() {
-    if (!reply.value.trim()) return;
+    if (!reply.value.trim()) { $('filled').textContent = 'Paste SkiGPT’s answer first.'; return; }
     const today = eastern(Date.now()).date, found = readAnswer(reply.value, today);
     const list = (ids: { name: string }[]) => new Intl.ListFormat('en').format(ids.map((r) => r.name));
     // Noon UTC is the morning of that same day at the mountains.
     const when = (id: string) => (!found[id].date || found[id].date === today ? Date.now() : Date.parse(`${found[id].date}T12:00Z`));
     const there = resorts.filter((r) => found[r.id]), old = there.filter((r) => Date.now() - when(r.id) >= FRESH);
-    const used = there.filter((r) => !old.includes(r)), undated = used.filter((r) => !found[r.id].date), missing = resorts.filter((r) => !found[r.id]);
+    const used = there.filter((r) => !old.includes(r)), shut = used.filter((r) => found[r.id].share === 0), undated = used.filter((r) => !found[r.id].date), missing = resorts.filter((r) => !found[r.id]);
     for (const r of used) typed[r.id] = { share: found[r.id].share, when: when(r.id) };
-    $('filled').textContent = !there.length ? 'I couldn’t find any trail counts in that. You can still type them in below.' : [
-      used.length && `Filled in ${list(used)}.`,
+    $('filled').textContent = !there.length ? 'I couldn’t find any trail counts in that. You can still type them in by each mountain.' : [
+      used.length && `Updated: ${used.map((r) => `${r.name} ${Math.round(found[r.id].share * 100)}%`).join(', ')}.`,
+      shut.length && `None open at ${list(shut)}, which counts for that day only.`,
       undated.length && `No report date for ${list(undated)}, so I took it as today’s.`,
       old.length && `Left out ${list(old)}, because the report is more than three days old.`,
       missing.length && `Nothing found for ${list(missing)}.`,
     ].filter(Boolean).join(' ');
-    if (used.length) { reply.value = ''; keep(); }
+    if (!used.length) return;
+    reply.value = '';
+    keep();
+    thank(true);
   }
-  reply.addEventListener('paste', () => setTimeout(fill));
-  reply.addEventListener('change', fill);
+  // Some phone keyboards paste without a paste event, so go by how much text arrived at once. Typing waits for the button.
+  let length = 0;
+  reply.addEventListener('input', () => {
+    const added = reply.value.length - length;
+    length = reply.value.length;
+    if (added > 12) fill();
+    length = reply.value.length;
+  });
+  $('update').addEventListener('click', fill);
+  $('again').addEventListener('click', () => { $('filled').textContent = 'Paste the question into SkiGPT, then bring back what it says.'; length = 0; thank(false); });
   buttons.forEach((b, i) => b.addEventListener('click', () => pick(days[i])));
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - loaded > 30 * 60000) refresh(); });
 
