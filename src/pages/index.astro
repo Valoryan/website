@@ -1,0 +1,53 @@
+---
+import Base from '../layouts/Base.astro';
+import Curve from '../components/Curve.astro';
+import Hills from '../components/Hills.astro';
+import List from '../components/List.astro';
+import { entries } from '../entries';
+const [work, projects, notes] = await Promise.all([entries('work'), entries('projects'), entries('notes')]);
+---
+<Base look="notebook">
+  <Curve />
+  {work.length > 0 && (
+    <section class="tint band"><div class="wrap">
+      <div class="head"><h2>Work</h2><a class="more" href="/work/">All work</a></div>
+      <div class="cols">
+        {work.slice(0, 3).map(({ id, data }) => (
+          <article class="card">
+            <p class="topic">{data.topic}</p>
+            <h3><a href={`/work/${id}/`}>{data.title}</a>{data.draft && <span class="draft">Draft</span>}</h3>
+            <p>{data.summary}</p>
+          </article>
+        ))}
+      </div>
+    </div></section>
+  )}
+  {projects.length > 0 && (
+    <section class="band"><div class="wrap">
+      <div class="head"><h2>Projects</h2><a class="more" href="/projects/">All projects</a></div>
+      <List section="projects" items={projects.slice(0, 3)} as="h3" />
+    </div></section>
+  )}
+  <div class="editorial">
+    <div class="deep">
+      <div class="wrap band cols">
+        <section>
+          <h2 style="margin-bottom:20px">The person behind the charts</h2>
+          <p class="lede">[One or two lines in your own voice: what you care about, and what people come to you for.]</p>
+          <a class="more" href="/about/">About me</a>
+        </section>
+        {notes.length > 0 && (
+          <section>
+            <h2 style="margin-bottom:20px">Notes</h2>
+            <ul class="list">
+              {notes.slice(0, 3).map(({ id, data }) => (
+                <li style="padding-block:16px;display:block"><h3 style="font-size:21px"><a href={`/notes/${id}/`}>{data.title}</a>{data.draft && <span class="draft">Draft</span>}</h3></li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+      <Hills />
+    </div>
+  </div>
+</Base>

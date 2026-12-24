@@ -1,0 +1,19 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import type { Section } from '../entries';
+interface Props { section: Section; items: CollectionEntry<Section>[]; as?: 'h2' | 'h3'; }
+const { section, items, as: H = 'h2' } = Astro.props;
+const day = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+---
+{items.length === 0 && <p>Nothing published here yet.</p>}
+<ul class="list">
+  {items.map(({ id, data }) => (
+    <li>
+      <H><a href={`/${section}/${id}/`}>{data.title}</a>{data.draft && <span class="draft">Draft</span>}</H>
+      <div>
+        {(data.topic || data.date) && <p class="topic">{data.topic ?? day.format(data.date)}</p>}
+        <p>{data.summary}</p>
+      </div>
+    </li>
+  ))}
+</ul>

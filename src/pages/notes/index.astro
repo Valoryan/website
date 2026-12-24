@@ -1,0 +1,10 @@
+---
+import Base from '../../layouts/Base.astro';
+import List from '../../components/List.astro';
+import { entries } from '../../entries';
+const items = await entries('notes');
+---
+<Base title="Notes" look="editorial">
+  <div class="band deep"><div class="wrap"><h1>Notes</h1><p class="lede" style="margin-top:16px">Short pieces on what I am learning.</p></div></div>
+  <div class="wrap band"><List section="notes" items={items} /></div>
+</Base>

@@ -1,0 +1,7 @@
+---
+import Entry from '../../layouts/Entry.astro';
+import { entryPaths } from '../../entries';
+export const getStaticPaths = () => entryPaths('projects');
+const { entry } = Astro.props;
+---
+<Entry entry={entry} section="projects" />

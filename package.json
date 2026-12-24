@@ -1,0 +1,20 @@
+{
+  "name": "website",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "SHOW_DRAFTS=1 astro dev",
+    "build": "astro build",
+    "build:drafts": "SHOW_DRAFTS=1 astro build",
+    "preview": "astro preview",
+    "check:launch": "astro build && node scripts/check-launch.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/source-serif-4": "^5.3.2",
+    "astro": "^7.5.3"
+  }
+}

@@ -1,0 +1,24 @@
+---
+import { render, type CollectionEntry } from 'astro:content';
+import type { Section } from '../entries';
+import Base from './Base.astro';
+interface Props { entry: CollectionEntry<Section>; section: Section; }
+const { entry, section } = Astro.props;
+const { title, summary, topic, draft } = entry.data;
+const { Content } = await render(entry);
+const editorial = section === 'notes';
+---
+<Base title={title} description={summary} look={editorial ? 'editorial' : 'notebook'}>
+  <article>
+    <div class={`band ${editorial ? 'deep' : 'tint'}`}>
+      <div class="wrap">
+        {topic && <p class="topic">{topic}</p>}
+        <h1 style="max-width:20ch;font-size:clamp(34px,4.6vw,54px)">{title}</h1>
+        {draft && <p style="margin-top:16px"><span class="draft" style="margin:0">Draft</span></p>}
+        <p class="lede" style="margin-top:20px">{summary}</p>
+      </div>
+    </div>
+    <div class="wrap band"><div class="prose"><Content /></div>
+      <p style="margin-top:48px"><a class="more" href={`/${section}/`}>All {section}</a></p></div>
+  </article>
+</Base>

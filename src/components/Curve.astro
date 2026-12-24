@@ -1,0 +1,49 @@
+---
+import { curve } from '../curve';
+const start = 35;
+const c = curve(start);
+---
+<div class="curve wrap">
+  <div>
+    <h1>The next dollar never works as hard as the first.</h1>
+    <p class="lede">I help marketing teams see where they are on this curve, and what to do about it.</p>
+    <label for="spend">Move the spend</label>
+    <input id="spend" type="range" min="0" max="100" value={start} />
+    <p>Here, the next dollar returns <output for="spend" id="marginal">{c.marginal}%</output> of what the first one did.</p>
+  </div>
+  <figure>
+    <svg viewBox="0 0 600 420" role="img" aria-label="Response flattens as spend rises. A marker shows the chosen spend.">
+      <path id="area" d={c.area} fill="#9dbdff" />
+      <path d={c.line} fill="none" stroke="#0a4fe0" stroke-width="6" />
+      <line id="drop" x1={c.x} x2={c.x} y1={c.y} y2="420" stroke="#0b1a3a" stroke-width="2" />
+      <circle id="dot" cx={c.x} cy={c.y} r="13" fill="#ff5a36" stroke="#fff" stroke-width="4" />
+    </svg>
+    <figcaption><span>Height is response, width is spend</span><span>Illustrative curve, not client data</span></figcaption>
+  </figure>
+</div>
+<style>
+  .curve { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 40px 64px; align-items: center; padding-block: 40px 72px; }
+  .lede { margin: 20px 0 28px; }
+  label { display: block; font-weight: 600; }
+  input { width: 100%; max-width: 420px; height: 44px; margin: 0 0 8px; accent-color: var(--coral); }
+  output { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  figure { margin: 0; }
+  svg { display: block; width: 100%; height: auto; background: var(--tint); overflow: hidden; }
+  figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; padding-top: 10px; font-size: 15px; }
+</style>
+<script>
+  import { curve } from '../curve';
+  const $ = (id: string) => document.getElementById(id)!;
+  const input = $('spend') as HTMLInputElement;
+  const draw = () => {
+    const c = curve(Number(input.value));
+    $('area').setAttribute('d', c.area);
+    for (const a of ['x1', 'x2']) $('drop').setAttribute(a, String(c.x));
+    $('drop').setAttribute('y1', String(c.y));
+    $('dot').setAttribute('cx', String(c.x));
+    $('dot').setAttribute('cy', String(c.y));
+    $('marginal').textContent = `${c.marginal}%`;
+  };
+  input.addEventListener('input', draw);
+  draw(); // browsers can restore a moved slider on reload
+</script>

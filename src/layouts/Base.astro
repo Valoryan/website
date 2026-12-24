@@ -1,0 +1,52 @@
+---
+import '@fontsource-variable/figtree';
+import '@fontsource-variable/source-serif-4';
+import '../styles/global.css';
+import { site } from '../site';
+import { showDrafts } from '../entries';
+
+interface Props { title?: string; description?: string; look: 'notebook' | 'editorial'; }
+const { title, description = site.description, look } = Astro.props;
+const links = [['/work/', 'Work'], ['/projects/', 'Projects'], ['/notes/', 'Notes'], ['/about/', 'About']];
+const path = Astro.url.pathname;
+const fullTitle = title ? `${title} | ${site.name}` : site.name;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    {showDrafts && <meta name="robots" content="noindex" />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body class={look}>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class={look === 'editorial' ? 'deep' : undefined}>
+      <div class="wrap nav">
+        <a class="name" href="/">{site.name}</a>
+        <nav aria-label="Main">
+          {links.map(([href, label]) => (
+            <a href={href} aria-current={path === href ? 'page' : path.startsWith(href) ? 'true' : undefined}>{label}</a>
+          ))}
+        </nav>
+      </div>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="editorial">
+      <div class="deep">
+        <div class="wrap band head" style="margin-bottom:0">
+          <h2>Say hello.</h2>
+          <p>
+            <a class="more" href={`mailto:${site.email}`} style="margin-right:24px">Email</a>
+            <a class="more" href={site.linkedin}>LinkedIn</a>
+          </p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
