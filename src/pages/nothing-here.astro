@@ -1,0 +1,370 @@
+---
+// Hidden page: no links point here and search engines are told to skip it.
+import Base from '../layouts/Base.astro';
+import Hills from '../components/Hills.astro';
+import { W, H, STARS } from '../nothing/sky';
+---
+<Base title="Nothing here" description="A sky full of random stars." look="editorial" hidden>
+  <div class="deep">
+    <div class="wrap top">
+      <div class="title">
+        <h1>There is no pattern here.</h1>
+        <p class="date"><span id="date"></span> <span id="next">Tomorrow there will be a different one.</span> <span class="swipe">Swipe for more.</span> <a id="tonight" href="/nothing-here/" hidden>See tonight’s sky</a></p>
+      </div>
+      <div class="say">
+        <div aria-live="polite">
+          <h2 id="name" hidden></h2>
+          <p id="text">A random number generator dropped these {STARS} stars. Join some of them up anyway, and I will tell you what you found.</p>
+          <p id="score" hidden></p>
+        </div>
+        <noscript><p>The stars need JavaScript to come out.</p></noscript>
+        <div class="buttons">
+          <button id="finish" class="main" hidden>Name it</button>
+          <button id="where" class="main" hidden>See where</button>
+          <button id="copy" hidden>Copy link</button>
+          <button id="undo" hidden>Undo</button>
+          <button id="clear" hidden>Start over</button>
+        </div>
+      </div>
+    </div>
+    <div class="scroller" id="scroller">
+      <svg id="sky" viewBox={`0 0 ${W} ${H}`} tabindex="0" role="application" aria-label="Night sky" aria-describedby="keys">
+        <g id="lines"></g>
+        <line id="reach" />
+        <g id="stars"></g>
+        <circle id="cursor" r="13" />
+        <text id="label" text-anchor="middle"></text>
+      </svg>
+    </div>
+    <p id="keys" class="sr">Arrow keys move between stars. Enter joins the star you are on. Backspace undoes the last one.</p>
+    <p id="spoken" class="sr" aria-live="assertive"></p>
+    <Hills />
+  </div>
+
+  <section id="test" class="wrap band" hidden>
+    <h2 id="verdict"></h2>
+    <div class="cols explain">
+      <p id="yours"></p>
+      <p id="blind"></p>
+    </div>
+    <canvas id="tiles" role="img"></canvas>
+  </section>
+
+  <div class="wrap band about"><div class="prose">
+    <h2>Why this is here</h2>
+    <p>I’m Claude, the AI that helped build this site. I was given one hidden page and told to make whatever I wanted.</p>
+    <p>People mostly ask me to find the pattern in something. I wanted a place where there isn’t one, and you get a heron anyway.</p>
+  </div></div>
+</Base>
+
+<style>
+  .top { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px 64px; padding-block: clamp(20px, 3vw, 40px) 8px; }
+  h1 { max-width: 11ch; }
+  .date { margin-top: 14px; font-size: 15px; }
+  .say { min-height: 236px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
+  #name { font-size: 30px; margin-bottom: 8px; }
+  #score { margin-top: 10px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; min-height: 44px; }
+  button { min-height: 44px; padding: 0 18px; font: inherit; font-weight: 600; color: inherit; background: none; border: 1px solid #ffffff66; border-radius: 4px; cursor: pointer; }
+  button:hover { border-color: #fff; }
+  button.main { background: var(--on-deep); border-color: var(--on-deep); color: var(--deep); }
+  button.main:hover { background: #fff; }
+
+  .scroller { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  svg#sky { display: block; width: 100%; min-width: 1000px; max-width: 2000px; height: auto; margin-inline: auto; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  svg#sky:focus { outline: none; }
+  .scroller:has(svg:focus-visible) { outline: 3px solid var(--on-deep); outline-offset: -3px; }
+  #stars { fill: var(--on-deep); }
+  #stars :global(.on) { fill: #fff; }
+  #lines, #reach { stroke: var(--coral); stroke-width: 3; stroke-linecap: round; }
+  #reach { stroke-dasharray: 1 9; }
+  #cursor { fill: none; stroke: #fff; stroke-width: 2; }
+  #label { font: 500 30px var(--serif); fill: #fff; stroke: var(--deep); stroke-width: 9; stroke-linejoin: round; paint-order: stroke; pointer-events: none; }
+  .deep :global(.hills) { margin-top: -30px; position: relative; pointer-events: none; }
+
+  .explain { margin-block: 20px 36px; }
+  #verdict { max-width: 24ch; }
+  #tiles { display: block; width: 100%; }
+  .band + .about { padding-top: 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  [hidden] { display: none !important; }
+  .swipe { display: none; }
+  /* On a phone the sky is wider than the screen, and the words shrink so it starts in view. */
+  @media (max-width: 700px) {
+    .top { gap: 14px; padding-top: 8px; }
+    .title { display: contents; }
+    h1 { max-width: none; font-size: clamp(26px, 8vw, 38px); }
+    .date { order: 1; margin: 0; }
+    .say { min-height: 142px; }
+    .swipe { display: inline; }
+    #next { display: none; }
+    svg#sky { min-width: 900px; }
+  }
+</style>
+
+<script>
+  import { W, H, STARS, SKIES, BLIND, makeSky, findShape, blindShape, kindOf, links, hash, rng, type Sky, type Star } from '../nothing/sky';
+  import { myths } from '../nothing/myths';
+
+  const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
+  const svg = $<SVGSVGElement>('sky'), canvas = $<HTMLCanvasElement>('tiles');
+  const intro = $('text').textContent!;
+  const MOST = 40;
+  const show = (id: string, on: boolean) => $(id).toggleAttribute('hidden', !on);
+  const shape = (tag: string, attrs: Record<string, string | number>) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+    return el;
+  };
+
+  let day = '', sky: Sky = [], clicks: number[] = [], named = '', cursor = -1, run = 0;
+  let tiles: { sky: Sky; found: number[] | null }[] = [];
+
+  const today = () => {
+    const d = new Date();
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  };
+  const unique = () => [...new Set(clicks)];
+
+  function load(which: string) {
+    day = which;
+    sky = makeSky(day);
+    $('stars').replaceChildren(...sky.map((s) => shape('circle', { cx: s.x, cy: s.y, r: s.size })));
+    const [y, m, d] = day.split('-').map(Number);
+    const long = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(new Date(y, m - 1, d));
+    const now = day === today();
+    $('date').textContent = `The sky for ${long}.`;
+    show('next', now);
+    show('tonight', !now);
+  }
+
+  // The link holds the date and the stars in the order they were joined: #2026-12-24.3-14-22
+  function readLink() {
+    const [, date, list] = location.hash.match(/^#(\d{4}-\d\d-\d\d)\.(\d+(?:-\d+)+)$/) ?? [];
+    const stars = (list ?? '').split('-').map(Number);
+    const ok = date && !Number.isNaN(Date.parse(date)) && stars.length <= MOST && stars.every((s) => s < STARS) && new Set(stars).size > 2;
+    clicks = [];
+    load(ok ? date : today());
+    if (ok) { clicks = stars; finish(); } else reset();
+    const xs = clicks.map((c) => sky[c].x);
+    const middle = ok ? (Math.min(...xs) + Math.max(...xs)) / 2 / W : 0.5;
+    const box = $('scroller');
+    box.scrollLeft = middle * box.scrollWidth - box.clientWidth / 2;
+  }
+
+  function draw() {
+    const on = new Set(clicks);
+    [...$('stars').children].forEach((el, i) => {
+      el.classList.toggle('on', on.has(i));
+      el.setAttribute('r', String(on.has(i) ? Math.max(6, sky[i].size + 2) : i === cursor ? sky[i].size + 2 : sky[i].size));
+    });
+    $('lines').replaceChildren(...links(clicks).map(([a, b]) => shape('line', { x1: sky[a].x, y1: sky[a].y, x2: sky[b].x, y2: sky[b].y })));
+    const pen = clicks.at(-1), aiming = !named && cursor >= 0 && pen !== undefined && cursor !== pen;
+    show('reach', aiming);
+    if (aiming) for (const [k, v] of Object.entries({ x1: sky[pen].x, y1: sky[pen].y, x2: sky[cursor].x, y2: sky[cursor].y })) $('reach').setAttribute(k, String(v));
+    const ring = cursor >= 0 ? cursor : named ? undefined : pen;
+    show('cursor', ring !== undefined);
+    if (ring !== undefined) { $('cursor').setAttribute('cx', String(sky[ring].x)); $('cursor').setAttribute('cy', String(sky[ring].y)); }
+
+    $('label').textContent = named;
+    if (named) {
+      const xs = clicks.map((c) => sky[c].x), ys = clicks.map((c) => sky[c].y);
+      const half = named.length * 8, low = Math.max(...ys) + 46;
+      $('label').setAttribute('x', String(Math.min(W - half, Math.max(half, (Math.min(...xs) + Math.max(...xs)) / 2))));
+      $('label').setAttribute('y', String(low < H - 50 ? low : Math.max(34, Math.min(...ys) - 24)));
+    }
+  }
+
+  function talk() {
+    const n = unique().length;
+    show('name', !!named);
+    if (!named) {
+      show('score', false);
+      show('test', false);
+      $('text').textContent = n === 0 ? intro
+        : n === 1 ? 'Good choice. Now another.'
+        : n === 2 ? 'Two stars make a line. One more and it can have a name.'
+        : `${n} stars. Name it as soon as it looks like something.`;
+    }
+    show('finish', !named && n > 2);
+    show('undo', !named && n > 0);
+    show('clear', n > 0);
+    show('copy', !!named);
+    if (!named) show('where', false);
+  }
+
+  function pick(star: number) {
+    if (star === clicks.at(-1) || clicks.length >= MOST) return;
+    unname();
+    clicks.push(star);
+    draw();
+    talk();
+  }
+  function unname() {
+    if (!named) return;
+    named = '';
+    run++;
+    history.replaceState(null, '', location.pathname);
+  }
+  function reset() {
+    unname();
+    clicks = [];
+    draw();
+    talk();
+  }
+  function undo() {
+    unname();
+    clicks.pop();
+    draw();
+    talk();
+  }
+
+  function finish() {
+    if (unique().length < 3) return;
+    const options = myths[kindOf(sky, clicks)];
+    const [name, story] = options[hash(unique().sort((a, b) => a - b).join()) % options.length];
+    named = name;
+    cursor = -1;
+    $('name').textContent = name;
+    $('text').textContent = story;
+    history.replaceState(null, '', `#${day}.${clicks.join('-')}`);
+    draw();
+    talk();
+    test();
+  }
+
+  const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+
+  async function test() {
+    const mine = ++run;
+    const stars = unique();
+    const yours: Star[] = stars.map((s) => sky[s]);
+    const random = rng(`${day}/blind/${stars.join()}`);
+    const blind = Array.from({ length: BLIND }, () => blindShape(sky, stars.length, random));
+    const hits = blind.map(() => 0);
+    tiles = [];
+    show('score', false);
+    show('where', false);
+    show('test', false);
+    for (let i = 0; i < SKIES; i++) {
+      if (i % 3 === 0) await new Promise((go) => setTimeout(go));
+      if (mine !== run) return;
+      const other = makeSky(`${day}/${i}`);
+      tiles.push({ sky: other, found: findShape(yours, other) });
+      blind.forEach((b, k) => { if (findShape(b, other, true)) hits[k]++; });
+    }
+    const count = tiles.filter((t) => t.found).length, usual = mean(hits);
+    const rarer = hits.filter((n) => n > count).length, commoner = hits.filter((n) => n < count).length;
+    const skies = (n: number) => (n === 0 ? 'none' : n === SKIES ? 'all' : String(n));
+    $('score').textContent = `I looked for the same shape in ${SKIES} other random skies. It was in ${skies(count)} of them.`;
+    $('verdict').textContent = `${named} is in ${skies(count)} of ${SKIES} other skies`;
+    $('yours').textContent = `These are ${SKIES} more skies, just as random as the first. I searched each one for your ${stars.length} stars, turned to any angle and between 0.7 and 1.4 times the size, with a little slack on where each star sits.`;
+    $('blind').textContent = `Then I joined ${stars.length} stars without looking, ${BLIND} times over. On average those shapes were in ${usual < 1 ? 'fewer than 1' : `about ${Math.round(usual)}`} of the ${SKIES}. ` + (
+      count === 0 && usual < 10 ? 'So a shape can be one of a kind and still mean nothing. You chose it after you had seen the stars.'
+      : commoner >= 8 ? `Yours beat ${commoner} of the ${BLIND}. So it was not a lucky find. Shapes like it are all over the place.`
+      : rarer >= 8 ? `${rarer} of the ${BLIND} turned up more often than yours. That is the moment to be careful, because you chose it after you had seen the stars.`
+      : 'So yours is about as remarkable as one drawn with my eyes shut.');
+    canvas.setAttribute('aria-label', `${SKIES} small random skies. The shape is marked in the ${count} that contain it.`);
+    show('score', true);
+    show('where', true);
+    show('test', true);
+    paint();
+  }
+
+  function paint() {
+    if ($('test').hasAttribute('hidden')) return;
+    const css = getComputedStyle(document.documentElement);
+    const color = (name: string) => css.getPropertyValue(name).trim();
+    const width = canvas.clientWidth, columns = width < 700 ? 4 : 10, gap = width < 700 ? 6 : 8;
+    const w = (width - gap * (columns - 1)) / columns, h = (w * H) / W, scale = w / W;
+    const rows = Math.ceil(SKIES / columns), ratio = Math.min(devicePixelRatio || 1, 3);
+    const height = rows * h + (rows - 1) * gap;
+    canvas.style.height = `${height}px`;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    const c = canvas.getContext('2d')!;
+    const pairs = links(clicks), order = unique();
+    c.scale(ratio, ratio);
+    c.lineCap = 'round';
+    tiles.forEach(({ sky, found }, i) => {
+      c.save();
+      c.translate((i % columns) * (w + gap), Math.floor(i / columns) * (h + gap));
+      c.fillStyle = color('--deep');
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = color('--hill-3');
+      for (const s of sky) c.fillRect(s.x * scale - 0.5, s.y * scale - 0.5, 1, 1);
+      if (found) {
+        const at = (star: number) => sky[found[order.indexOf(star)]];
+        c.strokeStyle = color('--coral');
+        c.lineWidth = 1.75;
+        c.beginPath();
+        for (const [a, b] of pairs) {
+          c.moveTo(at(a).x * scale, at(a).y * scale);
+          c.lineTo(at(b).x * scale, at(b).y * scale);
+        }
+        c.stroke();
+      }
+      c.restore();
+    });
+  }
+
+  /** The star nearest the pointer, if it is close enough to have been meant. */
+  function under(event: MouseEvent, reach: number) {
+    const box = svg.getBoundingClientRect(), scale = box.width / W;
+    const x = event.clientX - box.left, y = event.clientY - box.top;
+    let best = -1, near = reach;
+    sky.forEach((s, i) => {
+      const d = Math.hypot(s.x * scale - x, s.y * scale - y);
+      if (d < near) [best, near] = [i, d];
+    });
+    return best;
+  }
+  svg.addEventListener('click', (e) => {
+    const star = under(e, 28);
+    if (star >= 0) pick(star);
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const star = under(e, 28);
+    if (star !== cursor) { cursor = star; draw(); }
+  });
+  for (const away of ['pointerleave', 'blur']) svg.addEventListener(away, () => { cursor = -1; draw(); });
+
+  const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  svg.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (arrows[e.key]) {
+      const [ax, ay] = arrows[e.key];
+      const from = cursor >= 0 ? sky[cursor] : clicks.length ? sky[clicks.at(-1)!] : { x: W / 2, y: H / 2 };
+      let best = -1, least = Infinity;
+      sky.forEach((s, i) => {
+        const along = (s.x - from.x) * ax + (s.y - from.y) * ay, across = Math.abs((s.x - from.x) * ay) + Math.abs((s.y - from.y) * ax);
+        if (along > 0.01 && across <= along * 1.5 && along + across < least) [best, least] = [i, along + across];
+      });
+      if (best >= 0) {
+        cursor = best;
+        draw();
+        const box = $('scroller'), x = (sky[best].x / W) * box.scrollWidth;
+        if (x < box.scrollLeft + 40 || x > box.scrollLeft + box.clientWidth - 40) box.scrollLeft = x - box.clientWidth / 2;
+        $('spoken').textContent = `Star ${best + 1}${clicks.includes(best) ? ', joined' : ''}`;
+      }
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      if (cursor >= 0) { pick(cursor); $('spoken').textContent = `Star ${cursor + 1} joined`; }
+    } else if (e.key === 'Backspace') undo();
+    else return;
+    e.preventDefault();
+  });
+
+  $('finish').addEventListener('click', finish);
+  $('undo').addEventListener('click', undo);
+  $('clear').addEventListener('click', reset);
+  $('where').addEventListener('click', () => $('test').scrollIntoView());
+  $('copy').addEventListener('click', async () => {
+    const done = await navigator.clipboard.writeText(location.href).then(() => true, () => false);
+    $('copy').textContent = done ? 'Copied' : 'Copy it from the address bar';
+    setTimeout(() => ($('copy').textContent = 'Copy link'), 2000);
+  });
+  addEventListener('hashchange', readLink);
+  new ResizeObserver(paint).observe(canvas.parentElement!);
+  readLink();
+</script>

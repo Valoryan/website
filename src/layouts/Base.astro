@@ -5,8 +5,8 @@ import '../styles/global.css';
 import { site } from '../site';
 import { showDrafts } from '../entries';
 
-interface Props { title?: string; description?: string; look: 'notebook' | 'editorial'; }
-const { title, description = site.description, look } = Astro.props;
+interface Props { title?: string; description?: string; look: 'notebook' | 'editorial'; hidden?: boolean; }
+const { title, description = site.description, look, hidden = false } = Astro.props;
 const links = [['/work/', 'Work'], ['/projects/', 'Projects'], ['/notes/', 'Notes'], ['/resume/', 'Resume'], ['/about/', 'About']];
 const path = Astro.url.pathname;
 const fullTitle = title ? `${title} | ${site.name}` : site.name;
@@ -21,7 +21,7 @@ const fullTitle = title ? `${title} | ${site.name}` : site.name;
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
-    {showDrafts && <meta name="robots" content="noindex" />}
+    {(showDrafts || hidden) && <meta name="robots" content="noindex" />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body class={look}>
