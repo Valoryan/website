@@ -29,6 +29,15 @@ const days = [0, 1, 2, 3, 4, 5, 6];
     </div>
     <noscript><p>This page needs JavaScript to fetch the weather and driving times.</p></noscript>
 
+    <div id="fill" hidden>
+      <h3>Add today’s trails</h3>
+      <div class="ask">
+        <a id="ask" class="button" href="https://chat.onthesnow.com/" target="_blank" rel="noopener noreferrer">Copy question, open SkiGPT</a>
+        <label>Paste its answer here <textarea id="reply" rows="1"></textarea></label>
+      </div>
+      <p id="filled" class="small" role="status">Paste the question into SkiGPT, then bring back what it says.</p>
+    </div>
+
     <ol id="mountains" hidden>
       {resorts.map((r) => (
         <li data-id={r.id}>
@@ -48,12 +57,12 @@ const days = [0, 1, 2, 3, 4, 5, 6];
             <div><dt>Natural base</dt><dd data-is="base"></dd></div>
             <div><dt>Surface</dt><dd data-is="surface"></dd></div>
             <div><dt>On the hill</dt><dd data-is="weather"></dd></div>
-            <div><dt><label for={`trails-${r.id}`}>Trails open</label></dt><dd><input id={`trails-${r.id}`} data-trails={r.id} type="number" inputmode="numeric" min="0" max="100" placeholder="?" /> % <span class="hint">from <a href={r.report}>its report</a></span></dd></div>
+            <div><dt><label for={`trails-${r.id}`}>Trails open</label></dt><dd><input id={`trails-${r.id}`} data-trails={r.id} type="number" inputmode="numeric" min="0" max="100" placeholder="?" /> % <span class="hint"><a href={r.report}>Its report</a></span><span class="note" data-is="note"></span></dd></div>
           </dl>
         </li>
       ))}
     </ol>
-    <p id="key" class="small" hidden><b class="mark"></b> The coral line is the rating a drive that long has to earn. Add the share of trails open to sharpen a rating. It is kept for three days, in this browser only.</p>
+    <p id="key" class="small" hidden><b class="mark"></b> The coral line is the rating a drive that long has to earn. Trails open sharpens a rating. It lasts three days, and is kept in this browser only.</p>
   </div>
 
   <section id="week" class="tint band" hidden><div class="wrap">
@@ -72,7 +81,8 @@ const days = [0, 1, 2, 3, 4, 5, 6];
     <h3>What it can’t see</h3>
     <ul>
       <li>Snowmaking. The base is a weather model’s estimate of natural snow, so early in the season the trails can be much better than it says. Filling in the trails helps.</li>
-      <li>Trails and lifts. The mountains publish them, but not in a way a page like this may read.</li>
+      <li>Trails, until you fill them in. SkiGPT is a chatbot and can be wrong, so check anything odd against the mountain’s report.</li>
+      <li>When a closed mountain will reopen. If no trails are open, that counts for that day only.</li>
       <li>Traffic. Drive times assume clear roads, and are the route service’s own times cut by 15%, because it drives highways slowly. The directions link has live traffic.</li>
     </ul>
     <p class="small">Weather data by <a href="https://open-meteo.com/">Open-Meteo</a>. Driving times by <a href="https://project-osrm.org/">OSRM</a>, using <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Your starting point is sent to the first two to look it up, and is remembered only in this browser.</p>
@@ -91,6 +101,15 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   .small { font-size: 15px; }
   #status { margin-top: 12px; min-height: 1.6em; }
   #because { margin-top: 10px; max-width: 60ch; }
+
+  #fill { margin-top: 32px; }
+  .ask { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin-block: 12px 8px; }
+  .ask label { flex: 1 1 260px; }
+  .button { display: inline-flex; align-items: center; height: 48px; padding: 0 16px; font-weight: 600; color: #fff; background: var(--deep); border-radius: 4px; text-decoration: none; }
+  .button:hover { text-decoration: underline; }
+  textarea { display: block; width: 100%; height: 48px; padding: 10px 14px; font: inherit; font-size: 17px; font-weight: 400; color: var(--ink); background: #fff; border: 1px solid var(--link); border-radius: 4px; resize: vertical; }
+  .note { display: block; font-weight: 400; }
+  .note:empty { display: none; }
 
   ol { list-style: none; margin: 36px 0 0; padding: 0; }
   ol > li { border-top: 1px solid var(--rule); padding-block: 26px; display: grid; grid-template-columns: 1fr 1.5fr 1.7fr; gap: 16px 40px; }
@@ -130,6 +149,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
 <script>
   import { resorts } from '../ski/resorts';
   import { conditions, needed, rating, verdict, type Hourly } from '../ski/score';
+  import { QUESTION, readAnswer } from '../ski/paste';
   import { drives, findPlace, NYC, weather, type Drive, type Place } from '../ski/sources';
 
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -151,13 +171,25 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   };
   const depth = (n: number) => (n < 0.1 ? 'None' : n < 1 ? 'Under 1 in' : `${Math.round(n)} in`);
 
-  // Trails open, typed in from the mountain's report. Good for three days, then it has to be read again.
+  // Trails open, from the mountain's report. Good for three days, then it has to be read again.
+  const FRESH = 3 * 864e5;
   let typed: Record<string, { share: number; when: number }> = {};
-  try { typed = JSON.parse(localStorage.getItem('ski-trails')!) ?? {}; } catch { /* nothing typed yet */ }
-  const trailsAt = (id: string) => (typed[id] && Date.now() - typed[id].when < 3 * 864e5 ? typed[id].share : null);
+  try { typed = JSON.parse(localStorage.getItem('ski-trails')!) ?? {}; } catch { /* nothing filled in yet */ }
+  const reading = (id: string) => (typed[id] && Date.now() - typed[id].when < FRESH ? typed[id] : null);
+  /** Mountains shut for a day of rain or wind, so none open says nothing about the days after. */
+  function trailsAt(id: string, date: string) {
+    const now = reading(id);
+    return now && (now.share > 0 || date <= eastern(now.when).date) ? now.share : null;
+  }
+  const box = (id: string) => $<HTMLInputElement>(`trails-${id}`);
+  function keep() {
+    localStorage.setItem('ski-trails', JSON.stringify(typed));
+    for (const r of resorts) { const now = reading(r.id); box(r.id).value = now ? String(Math.round(now.share * 100)) : ''; }
+    show();
+  }
 
   function rate(id: string, date: string) {
-    const now = hourly[id] && conditions(hourly[id], date, trailsAt(id));
+    const now = hourly[id] && conditions(hourly[id], date, trailsAt(id, date));
     const drive = driving[id];
     if (!now || !drive) return null;
     const need = needed(drive.minutes, trip.value === 'overnight');
@@ -173,7 +205,9 @@ const days = [0, 1, 2, 3, 4, 5, 6];
     if (!best) { $('answer').textContent = 'No forecast for that day yet'; $('because').textContent = ''; return; }
     $('answer').textContent = best.verdict === 'Worth it' ? `Go to ${name(best.id)} ${when}`
       : best.verdict === 'Close call' ? `${name(best.id)} is a close call ${when}` : `Nothing is worth the drive ${when}`;
-    $('because').textContent = `${best.verdict === 'Skip it' ? `${name(best.id)} comes closest. It` : 'It'} rates ${best.now.index}, and a ${long(best.drive.minutes)} drive has to earn ${best.need}.`;
+    const last = reading(best.id);
+    const shut = last && trailsAt(best.id, day) === null ? ` It had no trails open ${nice(eastern(last.when).date, { weekday: 'long' })}, so check that it has reopened.` : '';
+    $('because').textContent = `${best.verdict === 'Skip it' ? `${name(best.id)} comes closest. It` : 'It'} rates ${best.now.index}, and a ${long(best.drive.minutes)} drive has to earn ${best.need}.${shut}`;
 
     for (const { id, now, drive, need, verdict: v } of rated) {
       const row = document.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
@@ -192,6 +226,8 @@ const days = [0, 1, 2, 3, 4, 5, 6];
       put('base', now.base === null ? 'Unknown' : `${depth(now.base)}${now.base < 0.1 ? '' : ', modeled'}`);
       put('surface', now.surface);
       put('weather', `Feels like ${Math.round(now.feels)}°F, gusts ${Math.round(now.gusts)} mph${now.rain > 0.5 ? ', rain' : ''}`);
+      const read = reading(id), from = read && eastern(read.when).date;
+      put('note', !read ? '' : trailsAt(id, day) === null ? `Closed ${nice(from!, { weekday: 'short' })}, not counted for this day` : from !== eastern(Date.now()).date ? `From ${nice(from!, { month: 'short', day: 'numeric' })}` : '');
       const to = resorts.find((r) => r.id === id)!;
       (part('route') as HTMLAnchorElement).href = `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', origin: `${place.lat},${place.lon}`, destination: `${to.lat},${to.lon}`, travelmode: 'driving' })}`;
       $('mountains').append(row);
@@ -205,7 +241,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
         cell.style.background = `color-mix(in oklab, var(--hill-3) ${one?.now.index ?? 0}%, #fff)`;
       });
     }
-    for (const id of ['mountains', 'key', 'week']) $(id).hidden = false;
+    for (const id of ['fill', 'mountains', 'key', 'week']) $(id).hidden = false;
   }
 
   async function loadWeather() {
@@ -254,20 +290,44 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   const pick = (d: string) => { day = daySelect.value = d; show(); };
   daySelect.addEventListener('change', () => pick(daySelect.value));
   trip.addEventListener('change', show);
-  document.querySelectorAll<HTMLInputElement>('[data-trails]').forEach((input) => {
-    const id = input.dataset.trails!, share = trailsAt(id);
-    if (share !== null) input.value = String(Math.round(share * 100));
-    input.addEventListener('change', () => {
-      if (!input.checkValidity()) { input.reportValidity(); return; }
-      if (input.value === '') delete typed[id];
-      else typed[id] = { share: Number(input.value) / 100, when: Date.now() };
-      localStorage.setItem('ski-trails', JSON.stringify(typed));
-      show();
-    });
+  for (const { id } of resorts) box(id).addEventListener('change', () => {
+    const input = box(id);
+    if (!input.checkValidity()) { input.reportValidity(); return; }
+    if (input.value === '') delete typed[id];
+    else typed[id] = { share: Number(input.value) / 100, when: Date.now() };
+    keep();
   });
+
+  $('ask').addEventListener('click', () => {
+    navigator.clipboard.writeText(QUESTION).then(
+      () => { $('filled').textContent = 'Question copied. Paste it into SkiGPT, then bring back what it says.'; },
+      () => { $('filled').textContent = `Your browser blocked the copy. Ask it this: ${QUESTION}`; },
+    );
+  });
+  const reply = $<HTMLTextAreaElement>('reply');
+  function fill() {
+    if (!reply.value.trim()) return;
+    const today = eastern(Date.now()).date, found = readAnswer(reply.value, today);
+    const list = (ids: { name: string }[]) => new Intl.ListFormat('en').format(ids.map((r) => r.name));
+    // Noon UTC is the morning of that same day at the mountains.
+    const when = (id: string) => (!found[id].date || found[id].date === today ? Date.now() : Date.parse(`${found[id].date}T12:00Z`));
+    const there = resorts.filter((r) => found[r.id]), old = there.filter((r) => Date.now() - when(r.id) >= FRESH);
+    const used = there.filter((r) => !old.includes(r)), undated = used.filter((r) => !found[r.id].date), missing = resorts.filter((r) => !found[r.id]);
+    for (const r of used) typed[r.id] = { share: found[r.id].share, when: when(r.id) };
+    $('filled').textContent = !there.length ? 'I couldn’t find any trail counts in that. You can still type them in below.' : [
+      used.length && `Filled in ${list(used)}.`,
+      undated.length && `No report date for ${list(undated)}, so I took it as today’s.`,
+      old.length && `Left out ${list(old)}, because the report is more than three days old.`,
+      missing.length && `Nothing found for ${list(missing)}.`,
+    ].filter(Boolean).join(' ');
+    if (used.length) { reply.value = ''; keep(); }
+  }
+  reply.addEventListener('paste', () => setTimeout(fill));
+  reply.addEventListener('change', fill);
   buttons.forEach((b, i) => b.addEventListener('click', () => pick(days[i])));
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - loaded > 30 * 60000) refresh(); });
 
+  keep();
   let saved = NYC;
   try { saved = JSON.parse(localStorage.getItem('ski-from')!) ?? NYC; } catch { /* first visit */ }
   goFrom(async () => saved);
