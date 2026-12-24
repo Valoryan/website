@@ -1,5 +1,6 @@
 ---
-// The hills, with a skier on the middle ridge. The skier is the way in to /ski/.
+// The hills. Pages with stars also get a skier on the middle ridge, who is the way in to /ski/.
+const { skier = false } = Astro.props;
 ---
 <div class="slope">
   <svg class="hills" viewBox="0 0 1280 300" preserveAspectRatio="none" aria-hidden="true">
@@ -7,7 +8,7 @@
     <path d="M0 270C360 262 520 130 800 112S1140 88 1280 84V300H0Z" fill="var(--hill-2)" />
     <path d="M0 294C420 290 640 200 900 178S1180 152 1280 148V300H0Z" fill="var(--hill-3)" />
   </svg>
-  <a class="skier no-print" href="/ski/" aria-label="A skier: is the snow worth the drive?">
+  {skier && <a class="skier no-print" href="/ski/" aria-label="A skier: is the snow worth the drive?">
     <svg viewBox="0 0 48 46" aria-hidden="true">
       <path class="scarf" d="M20 14Q25 10 28 13T35 11" />
       <path d="M31 27 20 32 26 43M20 17 16 24 9 22" />
@@ -15,7 +16,7 @@
       <circle cx="16" cy="9" r="5" />
       <path class="thin" d="M9 22 34 36M44 44H7Q3 44 2 40" />
     </svg>
-  </a>
+  </a>}
 </div>
 <style>
   .slope { position: relative; }
