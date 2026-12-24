@@ -12,11 +12,14 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   <div class="tint band top"><div class="wrap">
     <h1>Worth the drive?</h1>
     <form id="form">
+      <div class="group where">
       <label class="from">Starting from
         <input id="start" name="start" autocomplete="off" placeholder="Town, neighborhood or ZIP" required />
       </label>
       <button class="main">Check drives</button>
       <button type="button" id="here">Use my location</button>
+      </div>
+      <div class="group filters">
       <label><span id="dayname">Day</span> <select id="day"></select></label>
       <label>Trip
         <select id="trip"><option value="day">Day trip</option><option value="overnight">Staying over</option></select>
@@ -27,6 +30,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
       <label class="pass">Pass
         <select id="pass"><option value="">Any mountain</option>{families.map((f) => <optgroup label={f}>{passes.filter((p) => p.family === f).map((p) => <option value={p.id}>{p.name}</option>)}</optgroup>)}</select>
       </label>
+      </div>
     </form>
     <p id="status" class="small" role="status"></p>
     <p id="passnote" class="small" hidden><span></span> <a href="https://www.epicpass.com/">Check the pass’s own site</a></p>
@@ -109,12 +113,19 @@ const days = [0, 1, 2, 3, 4, 5, 6];
 
 <style>
   .top { padding-bottom: 28px; }
-  form { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin-top: 28px; }
+  /* This page only: there is a lot to fit, so it runs wider than the rest of the site. */
+  :global(.wrap) { max-width: 1480px; }
+  /* One line when both groups fit, otherwise a full-width row each. The filters never split up. */
+  form { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 28px; }
+  .group { display: flex; align-items: end; gap: 14px; }
+  .where { flex: 1 1 540px; }
+  .filters { flex: 1 1 740px; }
+  .filters label { flex: 1 1 auto; }
   label { display: grid; gap: 4px; font-weight: 600; font-size: 15px; }
-  .from { flex: 1 1 260px; }
+  .from { flex: 1 1 200px; }
   input, select, form button { height: 48px; padding: 0 14px; font: inherit; font-size: 17px; color: var(--ink); background: #fff; border: 1px solid var(--link); border-radius: 4px; }
   input, select { font-weight: 400; width: 100%; }
-  form button { font-weight: 600; cursor: pointer; }
+  form button { flex: none; white-space: nowrap; font-weight: 600; cursor: pointer; }
   form button.main { background: var(--deep); border-color: var(--deep); color: #fff; }
   .small { font-size: 15px; }
   #status { margin-top: 12px; min-height: 1.6em; }
@@ -169,7 +180,8 @@ const days = [0, 1, 2, 3, 4, 5, 6];
 
   @media (max-width: 860px) {
     ol > li { grid-template-columns: 1fr; }
-    form button, form label { flex: 1 1 130px; }
+    .group { flex: 1 1 100%; flex-wrap: wrap; }
+    form button, .filters label { flex: 1 1 130px; }
     form .from, .ask label { flex-basis: 100%; }
     .ask .button { flex: 1 1 130px; }
   }
