@@ -3,9 +3,12 @@
 import Base from '../layouts/Base.astro';
 import { resorts } from '../ski/resorts';
 import { WEIGHTS } from '../ski/score';
+import { passes } from '../ski/passes';
+const families = [...new Set(passes.map((p) => p.family))];
+const onPass = (id: string) => families.filter((f) => passes.some((p) => p.family === f && id in p.days)).join(', ');
 const days = [0, 1, 2, 3, 4, 5, 6];
 ---
-<Base title="Worth the drive?" description="Ski conditions at five mountains, weighed against the drive." look="notebook" hidden>
+<Base title="Worth the drive?" description="Ski conditions around New York and Vermont, weighed against the drive." look="notebook" hidden>
   <div class="tint band top"><div class="wrap">
     <h1>Worth the drive?</h1>
     <form id="form">
@@ -18,8 +21,12 @@ const days = [0, 1, 2, 3, 4, 5, 6];
       <label>Trip
         <select id="trip"><option value="day">Day trip</option><option value="overnight">Staying over</option></select>
       </label>
+      <label class="pass">Pass
+        <select id="pass"><option value="">Any mountain</option>{families.map((f) => <optgroup label={f}>{passes.filter((p) => p.family === f).map((p) => <option value={p.id}>{p.name}</option>)}</optgroup>)}</select>
+      </label>
     </form>
     <p id="status" class="small" role="status"></p>
+    <p id="passnote" class="small" hidden><span></span> <a href="https://www.epicpass.com/">Check the pass’s own site</a></p>
     <div id="fill">
       <div class="ask" id="paste">
         <a id="ask" class="button" href="https://chat.onthesnow.com/" target="_blank" rel="noopener noreferrer">Copy question, open SkiGPT</a>
@@ -35,7 +42,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
 
   <div class="wrap band">
     <div aria-live="polite">
-      <h2 id="answer">Checking five mountains…</h2>
+      <h2 id="answer">Checking the mountains…</h2>
       <p id="because" class="lede"></p>
     </div>
     <noscript><p>This page needs JavaScript to fetch the weather and driving times.</p></noscript>
@@ -47,6 +54,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
             <h3>{r.name}</h3>
             <p>{r.state}</p>
             <p class="drive"><strong data-is="time"></strong> <span data-is="miles"></span></p>
+            <p data-is="pass" data-any={`On ${onPass(r.id)}`}></p>
           </div>
           <div class="rate">
             <p class="score"><strong data-is="index"></strong> <span data-is="rating"></span></p>
@@ -59,11 +67,12 @@ const days = [0, 1, 2, 3, 4, 5, 6];
             <div><dt>Snow depth</dt><dd data-is="base"></dd></div>
             <div><dt>Surface</dt><dd><span data-is="surface"></span><span class="note" data-is="reported"></span></dd></div>
             <div><dt>On the hill</dt><dd><span data-is="weather"></span><span class="note" data-is="said"></span></dd></div>
-            <div><dt><label for={`trails-${r.id}`}>Trails open</label></dt><dd><input id={`trails-${r.id}`} data-trails={r.id} type="number" inputmode="numeric" min="0" max="100" placeholder="?" /> % <span class="hint"><a href={r.report}>Its report</a></span><span class="note" data-is="lifts"></span><span class="note" data-is="note"></span></dd></div>
+            <div><dt><label for={`trails-${r.id}`}>Trails open</label></dt><dd><input id={`trails-${r.id}`} data-trails={r.id} type="number" inputmode="numeric" min="0" max="100" placeholder="?" /> % <span class="hint"><a href={r.report}>{new URL(r.report).pathname === '/' ? 'Its site' : 'Its report'}</a></span><span class="note" data-is="lifts"></span><span class="note" data-is="note"></span></dd></div>
           </dl>
         </li>
       ))}
     </ol>
+    <button type="button" id="more" class="plain" hidden></button>
     <p id="key" class="small" hidden><b class="mark"></b> The coral line is the rating a drive that long has to earn. Trails open sharpens a rating. It lasts three days, and is kept in this browser only.</p>
   </div>
 
@@ -84,6 +93,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
     <ul>
       <li>Snowmaking, until you paste a report. Before that, the depth is a weather model’s estimate of natural snow, so early in the season the trails can be much better than it says.</li>
       <li>Trails, until you fill them in. SkiGPT is a chatbot and can be wrong, so check anything odd against the mountain’s report.</li>
+      <li>Changes to a pass. Which mountains and dates each one covers was looked up on December 24, 2026, mostly from other sites’ guides. It also can’t count the days you have used.</li>
       <li>When a closed mountain will reopen. If no trails are open today, later days are rated as if a quarter were.</li>
       <li>Which forecast is right. The rating uses Open-Meteo’s. SkiGPT’s is shown beside it for the next three days, so you can see when they disagree.</li>
       <li>Traffic. Drive times assume clear roads, and are the route service’s own times cut by 15%, because it drives highways slowly. The directions link has live traffic.</li>
@@ -108,8 +118,10 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   #fill { margin-top: 16px; padding-top: 20px; border-top: 1px solid var(--rule); }
   .ask { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin-bottom: 8px; }
   #thanks { font-size: 20px; font-weight: 700; }
-  #rest { margin: 8px 10px 0 0; }
-  #again { min-height: 48px; margin-top: 8px; padding: 0 16px; font: inherit; font-weight: 600; color: var(--ink); background: #fff; border: 1px solid var(--link); border-radius: 4px; cursor: pointer; }
+  #rest { margin: 8px 10px 0 0; height: auto; min-height: 48px; padding-block: 10px; }
+  #passnote { margin-top: 4px; }
+  #more { margin-top: 4px; }
+  #again, .plain { min-height: 48px; margin-top: 8px; padding: 0 16px; font: inherit; font-weight: 600; color: var(--ink); background: #fff; border: 1px solid var(--link); border-radius: 4px; cursor: pointer; }
   .ask label { flex: 1 1 260px; }
   .button { display: inline-flex; align-items: center; justify-content: center; border: 0; font-family: inherit; font-size: 17px; cursor: pointer; height: 48px; padding: 0 16px; font-weight: 600; color: #fff; background: var(--deep); border-radius: 4px; text-decoration: none; }
   .button:hover { text-decoration: underline; }
@@ -117,6 +129,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   .note { display: block; font-weight: 400; }
   .note:empty { display: none; }
 
+  [data-is='pass'] { font-size: 15px; }
   ol { list-style: none; margin: 36px 0 0; padding: 0; }
   ol > li { border-top: 1px solid var(--rule); padding-block: 26px; display: grid; grid-template-columns: 1fr 1.5fr 1.7fr; gap: 16px 40px; }
   .drive { margin-top: 8px; }
@@ -139,6 +152,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   tbody th { text-align: left; padding-right: 16px; }
   thead th:first-child { text-align: left; }
   td { height: 44px; text-align: center; background: #fff; }
+  td.off { font-size: 13px; }
   thead button { width: 100%; min-height: 44px; font: inherit; font-weight: 600; color: inherit; background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; }
   thead button:hover { text-decoration: underline; }
   thead button[aria-pressed='true'] { border-color: var(--coral); }
@@ -156,15 +170,22 @@ const days = [0, 1, 2, 3, 4, 5, 6];
 <script>
   import { resorts } from '../ski/resorts';
   import { conditions, needed, rating, verdict, type Hourly } from '../ski/score';
-  import { question, readAnswer, type Found } from '../ski/paste';
+  import { question, readAnswer, mentions, type Found } from '../ski/paste';
+  import { passes, isBlocked } from '../ski/passes';
   import { drives, findPlace, NYC, weather, type Drive, type Place } from '../ski/sources';
 
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const start = $<HTMLInputElement>('start'), daySelect = $<HTMLSelectElement>('day'), trip = $<HTMLSelectElement>('trip');
+  const start = $<HTMLInputElement>('start'), daySelect = $<HTMLSelectElement>('day'), trip = $<HTMLSelectElement>('trip'), passSelect = $<HTMLSelectElement>('pass');
   const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-day]')];
 
   let place = NYC, hourly: Record<string, Hourly> = {}, driving: Record<string, Drive> = {};
   let days: string[] = [], day = '', loaded = 0, search = 0;
+
+  const pass = () => passes.find((p) => p.id === passSelect.value);
+  const shown = () => resorts.filter((r) => !pass() || r.id in pass()!.days);
+  /** With no pass picked there are a lot of mountains, so start with the best few. */
+  const FEW = 5;
+  let every = false;
 
   // The mountains are all on Eastern time, whatever the visitor's clock says.
   const eastern = (when: number | Date) => {
@@ -205,24 +226,45 @@ const days = [0, 1, 2, 3, 4, 5, 6];
     const drive = driving[id];
     if (!now || !drive) return null;
     const need = needed(drive.minutes, trip.value === 'overnight');
-    return { id, now, drive, need, margin: now.index - need, verdict: verdict(now.index, need) };
+    return { id, now, drive, need, margin: now.index - need, verdict: verdict(now.index, need), off: isBlocked(pass(), id, date) };
+  }
+  /** Best first, with mountains the pass is blocked at last. */
+  const ranked = () => shown().map((r) => rate(r.id, day)).filter((r) => r !== null).sort((a, b) => Number(a.off) - Number(b.off) || b.margin - a.margin);
+
+  function describePass() {
+    const p = pass(), year = (d: string) => nice(d, { month: 'short', day: 'numeric' });
+    $('passnote').hidden = !p;
+    if (!p) return;
+    const spans = p.blocked.map(([a, b]) => (a === b ? year(a) : a.slice(0, 7) === b.slice(0, 7) ? `${year(a)}–${Number(b.slice(8))}` : `${year(a)}–${year(b)}`));
+    const where = p.only ? ` at ${names(resorts.filter((r) => p.only!.includes(r.id)))}` : '';
+    $('passnote').querySelector('span')!.textContent = `${spans.length ? `${p.guess ? 'Probably blocked' : 'Blocked'}${where} ${spans.join(', ')}. ` : ''}${p.note}`;
+    $('passnote').querySelector('a')!.href = p.site;
   }
 
   function show() {
     if (!days.length || !Object.keys(driving).length) return;
-    const rated = resorts.map((r) => rate(r.id, day)).filter((r) => r !== null).sort((a, b) => b.margin - a.margin);
+    const rated = ranked(), blockedWord = pass()?.guess ? 'Probably blocked' : 'Blocked';
     const when = day === days[0] ? 'today' : day === days[1] ? 'tomorrow' : `on ${nice(day, { weekday: 'long' })}`;
     const best = rated[0], name = (id: string) => resorts.find((r) => r.id === id)!.name;
 
     if (!best) { $('answer').textContent = 'No forecast for that day yet'; $('because').textContent = ''; return; }
+    if (best.off) {
+      $('answer').textContent = `Your pass is ${blockedWord.toLowerCase()} ${when}`;
+      $('because').textContent = `That covers all its mountains. ${name(best.id)} would come closest, rating ${best.now.index} where the drive has to earn ${best.need}. Pick another day or another pass.`;
+    } else {
     $('answer').textContent = best.verdict === 'Worth it' ? `Go to ${name(best.id)} ${when}`
       : best.verdict === 'Close call' ? `${name(best.id)} is a close call ${when}` : `Nothing is worth the drive ${when}`;
     const last = reading(best.id);
     const shut = last && wasShut(best.id, day) ? ` It had no trails open ${nice(eastern(last.when).date, { weekday: 'long' })}, so check that it has reopened.`
       : reported(best.id, day) === null && trailsAt(best.id, day) !== null ? ' There is no trail report for it yet, so check before you go.' : '';
     $('because').textContent = `${best.verdict === 'Skip it' ? `${name(best.id)} comes closest. It` : 'It'} rates ${best.now.index}, and a ${long(best.drive.minutes)} drive has to earn ${best.need}.${shut}`;
+    }
 
-    for (const { id, now, drive, need, verdict: v } of rated) {
+    const few = pass() || every ? rated : rated.slice(0, FEW);
+    document.querySelectorAll<HTMLElement>('[data-id]').forEach((row) => { row.hidden = !few.some((r) => r.id === row.dataset.id); });
+    $('more').hidden = few.length === rated.length;
+    $('more').textContent = `Show ${rated.length - few.length} more`;
+    for (const { id, now, drive, need, verdict: v, off } of rated) {
       const row = document.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
       const part = (key: string) => row.querySelector<HTMLElement>(`[data-is="${key}"]`)!;
       const read = reading(id);
@@ -231,11 +273,12 @@ const days = [0, 1, 2, 3, 4, 5, 6];
       put('miles', `${Math.round(drive.miles)} miles${drive.estimated ? ', rough estimate' : ''}`);
       put('index', String(now.index));
       put('rating', rating(now.index));
-      put('verdict', `${v === 'Worth it' ? '✓' : v === 'Close call' ? '≈' : '✕'} ${v}.`);
+      put('verdict', off ? `✕ ${blockedWord} on your pass.` : `${v === 'Worth it' ? '✓' : v === 'Close call' ? '≈' : '✕'} ${v}.`);
       put('why', `This drive has to earn ${need}.`);
       part('fill').style.width = `${now.index}%`;
       part('need').style.left = `${need}%`;
       part('meter').setAttribute('aria-label', `Rated ${now.index} out of 100. The drive needs ${need}.`);
+      put('pass', pass() ? `Your pass: ${pass()!.days[id].replace(/^[A-Z]/, (c) => c.toLowerCase())}` : part('pass').dataset.any!);
       put('snow', depth(now.newSnow));
       put('base', now.base === null ? 'Unknown' : `${depth(now.base)}, ${typeof read?.depth !== 'number' ? 'natural snow only' : read.average ? `${read.average}% of average` : 'reported'}`);
       put('reported', read?.surface ? `Reported: ${read.surface.toLowerCase()}` : '');
@@ -254,13 +297,16 @@ const days = [0, 1, 2, 3, 4, 5, 6];
 
     buttons.forEach((b, i) => { b.textContent = `${nice(days[i], { weekday: 'short' })} ${Number(days[i].slice(8))}`; b.setAttribute('aria-pressed', String(days[i] === day)); });
     for (const r of resorts) {
+      document.querySelector<HTMLElement>(`[data-row="${r.id}"]`)!.hidden = !shown().includes(r);
       document.querySelectorAll<HTMLElement>(`[data-row="${r.id}"] td`).forEach((cell, i) => {
         const one = rate(r.id, days[i]);
-        cell.textContent = one ? `${one.now.index}${one.verdict === 'Worth it' ? ' ✓' : ''}` : '–';
-        cell.style.background = `color-mix(in oklab, var(--hill-3) ${one?.now.index ?? 0}%, #fff)`;
+        cell.classList.toggle('off', !!one?.off);
+        cell.textContent = one?.off ? blockedWord : one ? `${one.now.index}${one.verdict === 'Worth it' ? ' ✓' : ''}` : '–';
+        cell.style.background = `color-mix(in oklab, var(--hill-3) ${one?.off ? 0 : one?.now.index ?? 0}%, #fff)`;
       });
     }
     for (const id of ['mountains', 'key', 'week']) $(id).hidden = false;
+    offer();
   }
 
   async function loadWeather() {
@@ -309,6 +355,8 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   const pick = (d: string) => { day = daySelect.value = d; show(); };
   daySelect.addEventListener('change', () => pick(daySelect.value));
   trip.addEventListener('change', show);
+  passSelect.addEventListener('change', () => { localStorage.setItem('ski-pass', passSelect.value); every = false; describePass(); show(); });
+  $('more').addEventListener('click', () => { every = true; show(); });
   for (const { id } of resorts) box(id).addEventListener('change', () => {
     const input = box(id);
     if (!input.checkValidity()) { input.reportValidity(); return; }
@@ -326,18 +374,27 @@ const days = [0, 1, 2, 3, 4, 5, 6];
     );
   }
   const names = (list: { name: string }[]) => new Intl.ListFormat('en').format(list.map((r) => r.name));
-  const unread = () => resorts.filter((r) => !reading(r.id));
-  $('ask').addEventListener('click', () => ask(resorts));
-  // Ask again about only the ones it had nothing for, and bring the box back for the answer.
-  $('rest').addEventListener('click', () => { const left = unread(); length = 0; thank(false); ask(left); });
+  /** SkiGPT leaves mountains out of long answers, so ask about a few at a time: the ones it just had nothing for, then others with no report, then the oldest, best rated first. */
+  const ASK = 6;
+  let missed: string[] = [];
+  function next(unreadOnly = false) {
+    const order = ranked().map((r) => r.id), place = (id: string) => (order.includes(id) ? order.indexOf(id) : 99), age = (id: string) => reading(id)?.when ?? 0;
+    return shown().filter((r) => !unreadOnly || !reading(r.id)).sort((a, b) => Number(missed.includes(b.id)) - Number(missed.includes(a.id)) || age(a.id) - age(b.id) || place(a.id) - place(b.id)).slice(0, ASK);
+  }
+  $('ask').addEventListener('click', () => ask(next()));
+  // Ask about the ones still without a report, and bring the box back for the answer.
+  $('rest').addEventListener('click', () => { const left = next(true); length = 0; thank(false); ask(left); });
+  function offer() {
+    const left = next(true);
+    $('rest').hidden = !$('paste').hidden || !left.length;
+    $('rest').textContent = `Ask about ${names(left)}`;
+  }
   const reply = $<HTMLTextAreaElement>('reply');
   /** Swap the box for a thank you, or back again. */
   function thank(on: boolean) {
     $('paste').hidden = on;
     $('thanks').hidden = $('again').hidden = !on;
-    const left = unread();
-    $('rest').hidden = !on || !left.length;
-    $('rest').textContent = `Ask again about ${names(left)}`;
+    offer();
     $(on ? 'again' : 'reply').focus({ preventScroll: true });
   }
   function fill() {
@@ -346,7 +403,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
     // Noon UTC is the morning of that same day at the mountains.
     const when = (id: string) => (!found[id].date || found[id].date === today ? Date.now() : Date.parse(`${found[id].date}T12:00Z`));
     const there = resorts.filter((r) => found[r.id]), old = there.filter((r) => Date.now() - when(r.id) >= FRESH);
-    const used = there.filter((r) => !old.includes(r)), shut = used.filter((r) => found[r.id].share === 0), undated = used.filter((r) => !found[r.id].date), missing = resorts.filter((r) => !found[r.id] && !reading(r.id));
+    const used = there.filter((r) => !old.includes(r)), shut = used.filter((r) => found[r.id].share === 0), undated = used.filter((r) => !found[r.id].date), missing = resorts.filter((r) => !found[r.id] && !reading(r.id) && mentions(reply.value, r.id));
     for (const r of used) typed[r.id] = { ...found[r.id], when: when(r.id) };
     $('filled').textContent = !there.length ? 'I couldn’t find any trail counts or depths in that. If SkiGPT answered with cards, open each one before you copy. You can still type them in by each mountain.' : [
       used.length && `Updated: ${used.map((r) => `${r.name} ${[found[r.id].share !== null && `${Math.round(found[r.id].share! * 100)}% open`, found[r.id].depth !== null && `${Math.round(found[r.id].depth!)} in`, found[r.id].lifts && `${found[r.id].lifts!.join(' of ')} lifts`].filter(Boolean).join(', ')}`).join('; ')}.`,
@@ -355,6 +412,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
       old.length && `Left out ${names(old)}, because the report is more than three days old.`,
       missing.length && `It had nothing for ${names(missing)}.`,
     ].filter(Boolean).join(' ');
+    missed = missing.map((r) => r.id);
     if (!used.length) return;
     reply.value = '';
     keep();
@@ -373,6 +431,9 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   buttons.forEach((b, i) => b.addEventListener('click', () => pick(days[i])));
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - loaded > 30 * 60000) refresh(); });
 
+  passSelect.value = localStorage.getItem('ski-pass') ?? '';
+  if (passSelect.selectedIndex < 0) passSelect.value = '';
+  describePass();
   keep();
   let saved = NYC;
   try { saved = JSON.parse(localStorage.getItem('ski-from')!) ?? NYC; } catch { /* first visit */ }

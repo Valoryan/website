@@ -20,6 +20,14 @@ const NAMES: Record<string, RegExp> = {
   mountsnow: /\b(?:mount|mt\.?)\s*snow\b/gi,
   okemo: /\bokemo\b/gi,
   stowe: /\bstowe\b/gi,
+  stratton: /\bstratton\b/gi,
+  killington: /\bkillington\b/gi,
+  sugarbush: /\bsugar\s?bush\b/gi,
+  gore: /\bgore\b/gi,
+  whiteface: /\bwhite\s?face\b/gi,
+  magic: /\bmagic\b(?!\s+carpet)/gi,
+  berkshire: /\bberkshire\s+east\b/gi,
+  catamount: /\bcatamount\b/gi,
 };
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const DAY = 864e5;
@@ -182,6 +190,9 @@ function readPart(all: string, today: string): Found | null {
   };
   return open === null && depth === null && !found.lifts && !found.snow ? null : found;
 }
+
+/** Whether an answer names a mountain at all, even to say it has no report. */
+export const mentions = (answer: string, id: string) => answer.search(NAMES[id]) >= 0;
 
 /** What the answer says about each mountain. `today` is YYYY-MM-DD at the mountains. */
 export function readAnswer(answer: string, today: string): Record<string, Found> {
