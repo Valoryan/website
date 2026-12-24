@@ -9,4 +9,4 @@ Portfolio site. Astro, static output, hosted on Cloudflare.
 
 This repository is public, so anything committed here can be read, drafts included.
 
-Work and Projects use the blue notebook look. Notes, Resume and About use the indigo editorial look.
+One indigo palette, set at the top of `src/styles/global.css`. Work and Projects use sans headings. Notes, Resume and About use serif headings.

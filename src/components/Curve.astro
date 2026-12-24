@@ -13,10 +13,10 @@ const c = curve(start);
   </div>
   <figure>
     <svg viewBox="0 0 600 420" role="img" aria-label="Response flattens as spend rises. A marker shows the chosen spend.">
-      <path id="area" d={c.area} fill="#9dbdff" />
-      <path d={c.line} fill="none" stroke="#0a4fe0" stroke-width="6" />
-      <line id="drop" x1={c.x} x2={c.x} y1={c.y} y2="420" stroke="#0b1a3a" stroke-width="2" />
-      <circle id="dot" cx={c.x} cy={c.y} r="13" fill="#ff5a36" stroke="#fff" stroke-width="4" />
+      <path id="area" d={c.area} fill="var(--hill-3)" />
+      <path d={c.line} fill="none" stroke="var(--link)" stroke-width="6" />
+      <line id="drop" x1={c.x} x2={c.x} y1={c.y} y2="420" stroke="var(--ink)" stroke-width="2" />
+      <circle id="dot" cx={c.x} cy={c.y} r="13" fill="var(--coral)" stroke="#fff" stroke-width="4" />
     </svg>
     <figcaption><span>Height is response, width is spend</span><span>Illustrative curve, not client data</span></figcaption>
   </figure>
