@@ -1,11 +1,13 @@
 // Reads trail counts out of an answer pasted from SkiGPT. The page never talks to SkiGPT itself:
 // OnTheSnow's terms allow a person to ask, not a script.
 
-/** No numbers in here, so pasting the question back by mistake fills in nothing. */
-export const QUESTION = `Give me the latest snow report for each of these: Hunter, Belleayre, Mount Snow, Okemo and Stowe. Answer in plain text, not cards or tables. For each one, put its name on its own line, then these lines, with inches for snow:
+/** What to ask SkiGPT. No numbers in here, so pasting the question back by mistake fills in nothing. */
+export const question = (names: string[]) => `Give me the latest snow report for each of these ski resorts: ${names.join('; ')}. Look up each one separately. Answer in plain text, not cards or tables. For each one, put its name on its own line, then these lines, with inches for snow:
 Lifts open: open/total
 Runs open: open/total
+Base depth: inches
 Mid depth: inches
+Summit depth: inches
 Percent of average depth: percent
 Surface: conditions
 Report updated: date
@@ -97,7 +99,10 @@ function findDepth(text: string): number | null {
     const after = text.slice(m.index + m[0].length).split(/[\d,;.·|\n]/)[0].slice(0, 30);
     if (/\b(?:new|fresh|fell|fallen|snowfall|past|last|forecast|expected)\b/i.test(before + ' ' + after)) continue;
     const inches = ((Number(m[1]) + Number(m[2] ?? m[1])) / 2) / (/cm/i.test(m[3]) ? 2.54 : 1);
-    if (inches <= 300) (/\bmid/i.test(before) || (/^\W*(?:at\s+)?mid/i.test(after)) ? mid : other).push(inches);
+    // The nearest label counts: in "Mid depth: not reported, summit 24 in" that is the summit.
+    const label = [...before.matchAll(/\b(?:base|mid|summit|upper|lower|top)/gi)].at(-1)?.[0].toLowerCase();
+    const isMid = label === 'mid' || (!label && /^\W*(?:at\s+)?mid/i.test(after));
+    if (inches <= 300) (isMid ? mid : other).push(inches);
   }
   const use = mid.length ? mid.slice(0, 1) : other;
   return use.length ? (Math.min(...use) + Math.max(...use)) / 2 : null;

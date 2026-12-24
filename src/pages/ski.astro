@@ -26,8 +26,9 @@ const days = [0, 1, 2, 3, 4, 5, 6];
         <label>Trails and depth: paste SkiGPT’s answer <textarea id="reply" rows="1"></textarea></label>
         <button type="button" id="update" class="button">Update ratings</button>
       </div>
-      <p id="thanks" hidden>Thanks for the trail report! The ratings are up to date.</p>
+      <p id="thanks" hidden>Thanks for the trail report!</p>
       <p id="filled" class="small" role="status">Paste the question into SkiGPT, then bring back what it says.</p>
+      <a id="rest" class="button" href="https://chat.onthesnow.com/" target="_blank" rel="noopener noreferrer" hidden></a>
       <button type="button" id="again" hidden>Paste another answer</button>
     </div>
   </div></div>
@@ -77,7 +78,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
 
   <div class="wrap band"><div class="prose">
     <h2>How the index works</h2>
-    <p>Each mountain gets 0 to 100 for the day: {WEIGHTS.trails} points for trails open, {WEIGHTS.newSnow} for new snow, and {WEIGHTS.base} each for the snow depth, the surface, and the weather while you ski. Rain, extreme wind or no trails at all cap the total. Until you fill in the trails, the other parts are scaled up to cover them. A pasted report replaces the weather model’s guesses at depth and at snow that has already fallen.</p>
+    <p>Each mountain gets 0 to 100 for the day: {WEIGHTS.trails} points for trails open, {WEIGHTS.newSnow} for new snow, and {WEIGHTS.base} each for the snow depth, the surface, and the weather while you ski. Rain, extreme wind or no trails at all cap the total. Until you fill in the trails, the other parts are scaled up to cover them. Once two mountains have a report, any without one are rated at the average of the rest. A pasted report replaces the weather model’s guesses at depth and at snow that has already fallen.</p>
     <p>A day trip has to earn 35 points plus 8 for every hour of driving each way. Staying over drops that to 4 an hour.</p>
     <h3>What it can’t see</h3>
     <ul>
@@ -107,7 +108,8 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   #fill { margin-top: 16px; padding-top: 20px; border-top: 1px solid var(--rule); }
   .ask { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin-bottom: 8px; }
   #thanks { font-size: 20px; font-weight: 700; }
-  #again { min-height: 44px; margin-top: 8px; padding: 0 16px; font: inherit; font-weight: 600; color: var(--ink); background: #fff; border: 1px solid var(--link); border-radius: 4px; cursor: pointer; }
+  #rest { margin: 8px 10px 0 0; }
+  #again { min-height: 48px; margin-top: 8px; padding: 0 16px; font: inherit; font-weight: 600; color: var(--ink); background: #fff; border: 1px solid var(--link); border-radius: 4px; cursor: pointer; }
   .ask label { flex: 1 1 260px; }
   .button { display: inline-flex; align-items: center; justify-content: center; border: 0; font-family: inherit; font-size: 17px; cursor: pointer; height: 48px; padding: 0 16px; font-weight: 600; color: #fff; background: var(--deep); border-radius: 4px; text-decoration: none; }
   .button:hover { text-decoration: underline; }
@@ -154,7 +156,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
 <script>
   import { resorts } from '../ski/resorts';
   import { conditions, needed, rating, verdict, type Hourly } from '../ski/score';
-  import { QUESTION, readAnswer, type Found } from '../ski/paste';
+  import { question, readAnswer, type Found } from '../ski/paste';
   import { drives, findPlace, NYC, weather, type Drive, type Place } from '../ski/sources';
 
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -184,7 +186,12 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   /** Mountains shut for a day of rain or wind and often reopen on a few trails, so later days count as a quarter open. */
   const REOPENED = 0.25;
   const wasShut = (id: string, date: string) => { const now = reading(id); return now?.share === 0 && date > eastern(now.when).date; };
-  const trailsAt = (id: string, date: string) => (wasShut(id, date) ? REOPENED : reading(id)?.share ?? null);
+  const reported = (id: string, date: string) => (wasShut(id, date) ? REOPENED : reading(id)?.share ?? null);
+  /** With no report, assume what the others average. Leaving it blank would let a mountain win by saying nothing. */
+  function trailsAt(id: string, date: string) {
+    const others = resorts.map((r) => reported(r.id, date)).filter((n) => n !== null);
+    return reported(id, date) ?? (others.length > 1 ? others.reduce((a, b) => a + b, 0) / others.length : null);
+  }
   const box = (id: string) => $<HTMLInputElement>(`trails-${id}`);
   function keep() {
     localStorage.setItem('ski-trails', JSON.stringify(typed));
@@ -211,7 +218,8 @@ const days = [0, 1, 2, 3, 4, 5, 6];
     $('answer').textContent = best.verdict === 'Worth it' ? `Go to ${name(best.id)} ${when}`
       : best.verdict === 'Close call' ? `${name(best.id)} is a close call ${when}` : `Nothing is worth the drive ${when}`;
     const last = reading(best.id);
-    const shut = last && wasShut(best.id, day) ? ` It had no trails open ${nice(eastern(last.when).date, { weekday: 'long' })}, so check that it has reopened.` : '';
+    const shut = last && wasShut(best.id, day) ? ` It had no trails open ${nice(eastern(last.when).date, { weekday: 'long' })}, so check that it has reopened.`
+      : reported(best.id, day) === null && trailsAt(best.id, day) !== null ? ' There is no trail report for it yet, so check before you go.' : '';
     $('because').textContent = `${best.verdict === 'Skip it' ? `${name(best.id)} comes closest. It` : 'It'} rates ${best.now.index}, and a ${long(best.drive.minutes)} drive has to earn ${best.need}.${shut}`;
 
     for (const { id, now, drive, need, verdict: v } of rated) {
@@ -237,7 +245,8 @@ const days = [0, 1, 2, 3, 4, 5, 6];
       put('surface', now.surface);
       put('weather', `Feels like ${Math.round(now.feels)}°F, gusts ${Math.round(now.gusts)} mph${now.rain > 0.5 ? ', rain' : ''}`);
       const from = read && eastern(read.when).date;
-      put('note', !read ? '' : wasShut(id, day) ? `Closed ${nice(from!, { weekday: 'short' })}, so rated as a quarter open` : from !== eastern(Date.now()).date ? `From ${nice(from!, { month: 'short', day: 'numeric' })}` : '');
+      const assumed = trailsAt(id, day);
+      put('note', reported(id, day) === null ? (assumed === null ? '' : `No report, so rated as ${Math.round(assumed * 100)}% open like the others`) : wasShut(id, day) ? `Closed ${nice(from!, { weekday: 'short' })}, so rated as a quarter open` : from !== eastern(Date.now()).date ? `From ${nice(from!, { month: 'short', day: 'numeric' })}` : '');
       const to = resorts.find((r) => r.id === id)!;
       (part('route') as HTMLAnchorElement).href = `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', origin: `${place.lat},${place.lon}`, destination: `${to.lat},${to.lon}`, travelmode: 'driving' })}`;
       $('mountains').append(row);
@@ -309,34 +318,42 @@ const days = [0, 1, 2, 3, 4, 5, 6];
     keep();
   });
 
-  $('ask').addEventListener('click', () => {
-    navigator.clipboard.writeText(QUESTION).then(
+  function ask(about: typeof resorts) {
+    const text = question(about.map((r) => r.full));
+    navigator.clipboard.writeText(text).then(
       () => { $('filled').textContent = 'Question copied. Paste it into SkiGPT, then bring back what it says.'; },
-      () => { $('filled').textContent = `Your browser blocked the copy. Ask it this: ${QUESTION}`; },
+      () => { $('filled').textContent = `Your browser blocked the copy. Ask it this: ${text}`; },
     );
-  });
+  }
+  const names = (list: { name: string }[]) => new Intl.ListFormat('en').format(list.map((r) => r.name));
+  const unread = () => resorts.filter((r) => !reading(r.id));
+  $('ask').addEventListener('click', () => ask(resorts));
+  // Ask again about only the ones it had nothing for, and bring the box back for the answer.
+  $('rest').addEventListener('click', () => { const left = unread(); length = 0; thank(false); ask(left); });
   const reply = $<HTMLTextAreaElement>('reply');
   /** Swap the box for a thank you, or back again. */
   function thank(on: boolean) {
     $('paste').hidden = on;
     $('thanks').hidden = $('again').hidden = !on;
+    const left = unread();
+    $('rest').hidden = !on || !left.length;
+    $('rest').textContent = `Ask again about ${names(left)}`;
     $(on ? 'again' : 'reply').focus({ preventScroll: true });
   }
   function fill() {
     if (!reply.value.trim()) { $('filled').textContent = 'Paste SkiGPT’s answer first.'; return; }
     const today = eastern(Date.now()).date, found = readAnswer(reply.value, today);
-    const list = (ids: { name: string }[]) => new Intl.ListFormat('en').format(ids.map((r) => r.name));
     // Noon UTC is the morning of that same day at the mountains.
     const when = (id: string) => (!found[id].date || found[id].date === today ? Date.now() : Date.parse(`${found[id].date}T12:00Z`));
     const there = resorts.filter((r) => found[r.id]), old = there.filter((r) => Date.now() - when(r.id) >= FRESH);
-    const used = there.filter((r) => !old.includes(r)), shut = used.filter((r) => found[r.id].share === 0), undated = used.filter((r) => !found[r.id].date), missing = resorts.filter((r) => !found[r.id]);
+    const used = there.filter((r) => !old.includes(r)), shut = used.filter((r) => found[r.id].share === 0), undated = used.filter((r) => !found[r.id].date), missing = resorts.filter((r) => !found[r.id] && !reading(r.id));
     for (const r of used) typed[r.id] = { ...found[r.id], when: when(r.id) };
     $('filled').textContent = !there.length ? 'I couldn’t find any trail counts or depths in that. If SkiGPT answered with cards, open each one before you copy. You can still type them in by each mountain.' : [
       used.length && `Updated: ${used.map((r) => `${r.name} ${[found[r.id].share !== null && `${Math.round(found[r.id].share! * 100)}% open`, found[r.id].depth !== null && `${Math.round(found[r.id].depth!)} in`, found[r.id].lifts && `${found[r.id].lifts!.join(' of ')} lifts`].filter(Boolean).join(', ')}`).join('; ')}.`,
-      shut.length && `None open at ${list(shut)}, so later days are rated as if a quarter were.`,
-      undated.length && `No report date for ${list(undated)}, so I took it as today’s.`,
-      old.length && `Left out ${list(old)}, because the report is more than three days old.`,
-      missing.length && `Nothing found for ${list(missing)}.`,
+      shut.length && `None open at ${names(shut)}, so later days are rated as if a quarter were.`,
+      undated.length && `No report date for ${names(undated)}, so I took it as today’s.`,
+      old.length && `Left out ${names(old)}, because the report is more than three days old.`,
+      missing.length && `It had nothing for ${names(missing)}.`,
     ].filter(Boolean).join(' ');
     if (!used.length) return;
     reply.value = '';
