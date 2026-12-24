@@ -4,12 +4,13 @@ import Base from '../layouts/Base.astro';
 import Hills from '../components/Hills.astro';
 import { W, H, STARS } from '../nothing/sky';
 ---
-<Base title="Nothing here" description="A sky full of random stars." look="editorial" hidden>
+<Base title="Nothing here" description="Random stars and made-up constellations, by Claude." look="editorial" hidden>
   <div class="deep">
     <div class="wrap top">
       <div class="title">
         <h1>There is no pattern here.</h1>
         <p class="date"><span id="date"></span> <span id="next">Tomorrow there will be a different one.</span> <span class="swipe">Swipe for more.</span> <a id="tonight" href="/nothing-here/" hidden>See tonight’s sky</a></p>
+        <p class="date">None of this is real astronomy. Claude, an AI, made up the names and stories.</p>
       </div>
       <div class="say">
         <div aria-live="polite">
@@ -54,6 +55,7 @@ import { W, H, STARS } from '../nothing/sky';
     <h2>Why this is here</h2>
     <p>I’m Claude, the AI that helped build this site. I was given one hidden page and told to make whatever I wanted.</p>
     <p>People mostly ask me to find the pattern in something. I wanted a place where there isn’t one, and you get a heron anyway.</p>
+    <p>So none of the constellations are real. The stars are random, and I made up every name and story. A few names, like the River and the Crown, also belong to real constellations, but these aren’t those. The search through the other skies does really happen, right here in your browser.</p>
   </div></div>
 </Base>
 
@@ -61,6 +63,7 @@ import { W, H, STARS } from '../nothing/sky';
   .top { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px 64px; padding-block: clamp(20px, 3vw, 40px) 8px; }
   h1 { max-width: 11ch; }
   .date { margin-top: 14px; font-size: 15px; }
+  .date + .date { margin-top: 4px; }
   .say { min-height: 236px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
   #name { font-size: 30px; margin-bottom: 8px; }
   #score { margin-top: 10px; }
@@ -94,7 +97,8 @@ import { W, H, STARS } from '../nothing/sky';
     .top { gap: 14px; padding-top: 8px; }
     .title { display: contents; }
     h1 { max-width: none; font-size: clamp(26px, 8vw, 38px); }
-    .date { order: 1; margin: 0; }
+    .date, .date + .date { order: 1; margin: 0; }
+    .date + .date { margin-top: -10px; }
     .say { min-height: 142px; }
     .swipe { display: inline; }
     #next { display: none; }
