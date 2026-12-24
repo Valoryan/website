@@ -17,9 +17,12 @@ const days = [0, 1, 2, 3, 4, 5, 6];
       </label>
       <button class="main">Check drives</button>
       <button type="button" id="here">Use my location</button>
-      <label>Day <select id="day"></select></label>
+      <label><span id="dayname">Day</span> <select id="day"></select></label>
       <label>Trip
         <select id="trip"><option value="day">Day trip</option><option value="overnight">Staying over</option></select>
+      </label>
+      <label id="staying" hidden>Days of skiing
+        <select id="stay">{[2, 3, 4, 5, 6, 7].map((n) => <option value={n}>{n} days</option>)}</select>
       </label>
       <label class="pass">Pass
         <select id="pass"><option value="">Any mountain</option>{families.map((f) => <optgroup label={f}>{passes.filter((p) => p.family === f).map((p) => <option value={p.id}>{p.name}</option>)}</optgroup>)}</select>
@@ -60,15 +63,16 @@ const days = [0, 1, 2, 3, 4, 5, 6];
             <p class="score"><strong data-is="index"></strong> <span data-is="rating"></span></p>
             <div class="meter" data-is="meter" role="img"><i data-is="fill"></i><b data-is="need"></b></div>
             <p><strong class="verdict" data-is="verdict"></strong> <span data-is="why"></span></p>
+            <p class="small" data-is="each"></p>
             <p class="links"><a data-is="route" href="https://www.google.com/maps">Directions with live traffic</a></p>
           </div>
-          <dl>
+          <div><p class="which" data-is="which"></p><dl>
             <div><dt>New snow, 3 days</dt><dd data-is="snow"></dd></div>
             <div><dt>Snow depth</dt><dd data-is="base"></dd></div>
             <div><dt>Surface</dt><dd><span data-is="surface"></span><span class="note" data-is="reported"></span></dd></div>
             <div><dt>On the hill</dt><dd><span data-is="weather"></span><span class="note" data-is="said"></span></dd></div>
             <div><dt><label for={`trails-${r.id}`}>Trails open</label></dt><dd><input id={`trails-${r.id}`} data-trails={r.id} type="number" inputmode="numeric" min="0" max="100" placeholder="?" /> % <span class="hint"><a href={r.report}>{new URL(r.report).pathname === '/' ? 'Its site' : 'Its report'}</a></span><span class="note" data-is="lifts"></span><span class="note" data-is="note"></span></dd></div>
-          </dl>
+          </dl></div>
         </li>
       ))}
     </ol>
@@ -78,7 +82,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
 
   <section id="week" class="tint band" hidden><div class="wrap">
     <h2>The week ahead</h2>
-    <p class="small">Conditions index by day. A check means it earns the drive from your starting point. Pick a day to see it above.</p>
+    <p class="small">Conditions index by day. A check means <span id="checked">it earns the drive</span> from your starting point. Pick a day to see it above.</p>
     <div class="scroller"><table>
       <thead><tr><th scope="col">Mountain</th>{days.map((d) => <th scope="col"><button data-day={d}></button></th>)}</tr></thead>
       <tbody>{resorts.map((r) => <tr data-row={r.id}><th scope="row">{r.name}</th>{days.map(() => <td></td>)}</tr>)}</tbody>
@@ -88,9 +92,10 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   <div class="wrap band"><div class="prose">
     <h2>How the index works</h2>
     <p>Each mountain gets 0 to 100 for the day: {WEIGHTS.trails} points for trails open, {WEIGHTS.newSnow} for new snow, and {WEIGHTS.base} each for the snow depth, the surface, and the weather while you ski. Rain, extreme wind or no trails at all cap the total. Until you fill in the trails, the other parts are scaled up to cover them. Once two mountains have a report, any without one are rated at the average of the rest. A pasted report replaces the weather model’s guesses at depth and at snow that has already fallen.</p>
-    <p>A day trip has to earn 35 points plus 8 for every hour of driving each way. Staying over drops that to 4 an hour.</p>
+    <p>A day trip has to earn 35 points plus 8 for every hour of driving each way. Staying over spreads the drive across your ski days: 4 an hour each for two days, 2 for four. It never drops below 50, so a long stay can’t make poor snow look worth it. The rating is then the average of those days, leaving out any your pass doesn’t cover.</p>
     <h3>What it can’t see</h3>
     <ul>
+      <li>What a stay costs. The bar knows about the drive, but not the hotel bill.</li>
       <li>Snowmaking, until you paste a report. Before that, the depth is a weather model’s estimate of natural snow, so early in the season the trails can be much better than it says.</li>
       <li>Trails, until you fill them in. SkiGPT is a chatbot and can be wrong, so check anything odd against the mountain’s report.</li>
       <li>Changes to a pass. Which mountains and dates each one covers was looked up on December 24, 2026, mostly from other sites’ guides. It also can’t count the days you have used.</li>
@@ -126,6 +131,8 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   .button { display: inline-flex; align-items: center; justify-content: center; border: 0; font-family: inherit; font-size: 17px; cursor: pointer; height: 48px; padding: 0 16px; font-weight: 600; color: #fff; background: var(--deep); border-radius: 4px; text-decoration: none; }
   .button:hover { text-decoration: underline; }
   textarea { display: block; width: 100%; height: 48px; padding: 10px 14px; font: inherit; font-size: 17px; font-weight: 400; color: var(--ink); background: #fff; border: 1px solid var(--link); border-radius: 4px; resize: vertical; }
+  .which { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .which:empty, [data-is='each']:empty { display: none; }
   .note { display: block; font-weight: 400; }
   .note:empty { display: none; }
 
@@ -155,6 +162,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   td.off { font-size: 13px; }
   thead button { width: 100%; min-height: 44px; font: inherit; font-weight: 600; color: inherit; background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; }
   thead button:hover { text-decoration: underline; }
+  thead button.in { border-color: var(--hill-2); }
   thead button[aria-pressed='true'] { border-color: var(--coral); }
   .prose h2:first-child { margin-top: 0; }
   [hidden] { display: none !important; }
@@ -171,11 +179,13 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   import { resorts } from '../ski/resorts';
   import { conditions, needed, rating, verdict, type Hourly } from '../ski/score';
   import { question, readAnswer, mentions, type Found } from '../ski/paste';
-  import { passes, isBlocked } from '../ski/passes';
+  import { passes, isBlocked, daysOn } from '../ski/passes';
+  import { addDays, planTrip } from '../ski/trip';
   import { drives, findPlace, NYC, weather, type Drive, type Place } from '../ski/sources';
 
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const start = $<HTMLInputElement>('start'), daySelect = $<HTMLSelectElement>('day'), trip = $<HTMLSelectElement>('trip'), passSelect = $<HTMLSelectElement>('pass');
+  const start = $<HTMLInputElement>('start'), daySelect = $<HTMLSelectElement>('day'), trip = $<HTMLSelectElement>('trip'), passSelect = $<HTMLSelectElement>('pass'), staySelect = $<HTMLSelectElement>('stay');
+  const stayed = () => (trip.value === 'overnight' ? Number(staySelect.value) : 1);
   const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-day]')];
 
   let place = NYC, hourly: Record<string, Hourly> = {}, driving: Record<string, Drive> = {};
@@ -220,13 +230,25 @@ const days = [0, 1, 2, 3, 4, 5, 6];
     show();
   }
 
-  function rate(id: string, date: string) {
+  function on(id: string, date: string) {
     const read = reading(id);
-    const now = hourly[id] && conditions(hourly[id], date, { trails: trailsAt(id, date), depth: read?.depth, snow: read?.snow, day: read ? eastern(read.when).date : undefined });
-    const drive = driving[id];
+    return hourly[id] ? conditions(hourly[id], date, { trails: trailsAt(id, date), depth: read?.depth, snow: read?.snow, day: read ? eastern(read.when).date : undefined }) : null;
+  }
+  /** A trip that starts on `date`. `now` is that first day, and `index` is the average of the days you can ski. */
+  function rate(id: string, date: string, stay = stayed()) {
+    const now = on(id, date), drive = driving[id];
     if (!now || !drive) return null;
-    const need = needed(drive.minutes, trip.value === 'overnight');
-    return { id, now, drive, need, margin: now.index - need, verdict: verdict(now.index, need), off: isBlocked(pass(), id, date) };
+    const plan = planTrip(date, stay, drive.minutes, (d) => (days.includes(d) ? on(id, d)?.index ?? null : null), (d) => isBlocked(pass(), id, d), daysOn(pass(), id));
+    const index = plan.index ?? now.index, { need } = plan;
+    return { id, now, drive, plan, index, need, margin: index - need, verdict: verdict(index, need), early: plan.early, off: plan.index === null };
+  }
+  /** The shortest longer stay that would earn the drive as far as the forecast goes. */
+  function enough(id: string) {
+    for (let n = stayed() + 1; n <= days.length - days.indexOf(day); n++) {
+      const longer = rate(id, day, n);
+      if (longer && !longer.off && longer.plan.ski === n && longer.verdict === 'Worth it') return n;
+    }
+    return null;
   }
   /** Best first, with mountains the pass is blocked at last. */
   const ranked = () => shown().map((r) => rate(r.id, day)).filter((r) => r !== null).sort((a, b) => Number(a.off) - Number(b.off) || b.margin - a.margin);
@@ -244,40 +266,52 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   function show() {
     if (!days.length || !Object.keys(driving).length) return;
     const rated = ranked(), blockedWord = pass()?.guess ? 'Probably blocked' : 'Blocked';
-    const when = day === days[0] ? 'today' : day === days[1] ? 'tomorrow' : `on ${nice(day, { weekday: 'long' })}`;
+    const stay = stayed(), first = day === days[0] ? 'today' : day === days[1] ? 'tomorrow' : nice(day, { weekday: 'long' });
+    const when = stay > 1 ? `for ${stay} days, starting ${first}` : day > days[1] ? `on ${first}` : first;
     const best = rated[0], name = (id: string) => resorts.find((r) => r.id === id)!.name;
+    $('dayname').textContent = stay > 1 ? 'First day' : 'Day';
+    $('staying').hidden = trip.value !== 'overnight';
+    $('checked').textContent = stay > 1 ? `a ${stay}-day stay starting then earns the drive` : 'it earns the drive';
 
     if (!best) { $('answer').textContent = 'No forecast for that day yet'; $('because').textContent = ''; return; }
     if (best.off) {
       $('answer').textContent = `Your pass is ${blockedWord.toLowerCase()} ${when}`;
-      $('because').textContent = `That covers all its mountains. ${name(best.id)} would come closest, rating ${best.now.index} where the drive has to earn ${best.need}. Pick another day or another pass.`;
+      $('because').textContent = `That covers all its mountains${best.plan.ski ? ' as far as the forecast goes' : ''}. ${name(best.id)} would come closest, rating ${best.index} where the drive has to earn ${best.need}. Pick another day or another pass.`;
     } else {
-    $('answer').textContent = best.verdict === 'Worth it' ? `Go to ${name(best.id)} ${when}`
-      : best.verdict === 'Close call' ? `${name(best.id)} is a close call ${when}` : `Nothing is worth the drive ${when}`;
-    const last = reading(best.id);
-    const shut = last && wasShut(best.id, day) ? ` It had no trails open ${nice(eastern(last.when).date, { weekday: 'long' })}, so check that it has reopened.`
-      : reported(best.id, day) === null && trailsAt(best.id, day) !== null ? ' There is no trail report for it yet, so check before you go.' : '';
-    $('because').textContent = `${best.verdict === 'Skip it' ? `${name(best.id)} comes closest. It` : 'It'} rates ${best.now.index}, and a ${long(best.drive.minutes)} drive has to earn ${best.need}.${shut}`;
+      $('answer').textContent = best.early ? `Too early to say ${when}` : best.verdict === 'Worth it' ? `Go to ${name(best.id)} ${when}`
+        : best.verdict === 'Close call' ? `${name(best.id)} is a close call ${when}` : `Nothing is worth the drive ${when}`;
+      const last = reading(best.id);
+      const shut = last && wasShut(best.id, day) ? ` It had no trails open ${nice(eastern(last.when).date, { weekday: 'long' })}, so check that it has reopened.`
+        : reported(best.id, day) === null && trailsAt(best.id, day) !== null ? ' There is no trail report for it yet, so check before you go.' : '';
+      const over = best.plan.ski < stay ? `the ${best.plan.ski === 1 ? 'one day' : `${best.plan.ski} days`} your pass covers` : `${stay} days`;
+      const unseen = best.plan.days.filter((d) => d.state === 'ski' && d.index === null).length;
+      const beyond = unseen ? ` The forecast ends ${nice(days.at(-1)!, { weekday: 'long' })}, so ${unseen === 1 ? 'the last day isn’t' : `the last ${unseen} days aren’t`} in that average.` : '';
+      const longer = best.early || best.verdict === 'Worth it' ? undefined : rated.filter((r) => !r.off).map((r) => ({ id: r.id, n: enough(r.id) })).filter((r) => r.n).sort((a, b) => a.n! - b.n!)[0];
+      if (best.early) $('because').textContent = `The forecast ends ${nice(days.at(-1)!, { weekday: 'long' })}, so it covers ${best.plan.ski - unseen} of the ${best.plan.ski} days you would ski. ${name(best.id)} looks best so far, at ${best.index}. Pick an earlier first day, or check back.`;
+      else $('because').textContent = `${best.verdict === 'Skip it' ? `${name(best.id)} comes closest. It` : 'It'} ${stay > 1 ? (best.plan.ski === 1 ? `rates ${best.index} on ${over}` : `averages ${best.index} over ${over}`) : `rates ${best.index}`}, and a ${long(best.drive.minutes)} drive has to earn ${best.need}.${longer ? ` Staying ${longer.n} days at ${name(longer.id)} would be worth it.` : ''}${beyond}${shut}`;
     }
 
     const few = pass() || every ? rated : rated.slice(0, FEW);
     document.querySelectorAll<HTMLElement>('[data-id]').forEach((row) => { row.hidden = !few.some((r) => r.id === row.dataset.id); });
     $('more').hidden = few.length === rated.length;
     $('more').textContent = `Show ${rated.length - few.length} more`;
-    for (const { id, now, drive, need, verdict: v, off } of rated) {
+    for (const { id, now, drive, plan, index, need, verdict: v, off, early } of rated) {
       const row = document.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
       const part = (key: string) => row.querySelector<HTMLElement>(`[data-is="${key}"]`)!;
       const read = reading(id);
       const put = (key: string, text: string) => { part(key).textContent = text; };
       put('time', long(drive.minutes));
       put('miles', `${Math.round(drive.miles)} miles${drive.estimated ? ', rough estimate' : ''}`);
-      put('index', String(now.index));
-      put('rating', rating(now.index));
-      put('verdict', off ? `✕ ${blockedWord} on your pass.` : `${v === 'Worth it' ? '✓' : v === 'Close call' ? '≈' : '✕'} ${v}.`);
-      put('why', `This drive has to earn ${need}.`);
-      part('fill').style.width = `${now.index}%`;
+      put('index', String(index));
+      put('rating', rating(index) + (stay > 1 ? ', on average' : ''));
+      put('verdict', off ? `✕ ${blockedWord} on your pass.` : early ? '? Too early to say.' : `${v === 'Worth it' ? '✓' : v === 'Close call' ? '≈' : '✕'} ${v}.`);
+      const more = off || early || v === 'Worth it' ? null : enough(id);
+      put('why', `This drive has to earn ${need}.${more ? ` Staying ${more} days would do it.` : ''}`);
+      put('each', stay > 1 ? plan.days.map((d) => `${nice(d.date, { weekday: 'short' })} ${d.state === 'blocked' ? blockedWord.toLowerCase() : d.state === 'used up' ? 'not on your pass' : d.index ?? 'no forecast yet'}`).join(', ') : '');
+      put('which', stay > 1 ? `First day, ${nice(day, { weekday: 'long' })}` : '');
+      part('fill').style.width = `${index}%`;
       part('need').style.left = `${need}%`;
-      part('meter').setAttribute('aria-label', `Rated ${now.index} out of 100. The drive needs ${need}.`);
+      part('meter').setAttribute('aria-label', `Rated ${index} out of 100. The drive needs ${need}.`);
       put('pass', pass() ? `Your pass: ${pass()!.days[id].replace(/^[A-Z]/, (c) => c.toLowerCase())}` : part('pass').dataset.any!);
       put('snow', depth(now.newSnow));
       put('base', now.base === null ? 'Unknown' : `${depth(now.base)}, ${typeof read?.depth !== 'number' ? 'natural snow only' : read.average ? `${read.average}% of average` : 'reported'}`);
@@ -295,14 +329,14 @@ const days = [0, 1, 2, 3, 4, 5, 6];
       $('mountains').append(row);
     }
 
-    buttons.forEach((b, i) => { b.textContent = `${nice(days[i], { weekday: 'short' })} ${Number(days[i].slice(8))}`; b.setAttribute('aria-pressed', String(days[i] === day)); });
+    buttons.forEach((b, i) => { b.textContent = `${nice(days[i], { weekday: 'short' })} ${Number(days[i].slice(8))}`; b.setAttribute('aria-pressed', String(days[i] === day)); b.classList.toggle('in', days[i] > day && days[i] < addDays(day, stay)); });
     for (const r of resorts) {
       document.querySelector<HTMLElement>(`[data-row="${r.id}"]`)!.hidden = !shown().includes(r);
       document.querySelectorAll<HTMLElement>(`[data-row="${r.id}"] td`).forEach((cell, i) => {
-        const one = rate(r.id, days[i]);
-        cell.classList.toggle('off', !!one?.off);
-        cell.textContent = one?.off ? blockedWord : one ? `${one.now.index}${one.verdict === 'Worth it' ? ' ✓' : ''}` : '–';
-        cell.style.background = `color-mix(in oklab, var(--hill-3) ${one?.off ? 0 : one?.now.index ?? 0}%, #fff)`;
+        const one = rate(r.id, days[i]), shutOut = isBlocked(pass(), r.id, days[i]);
+        cell.classList.toggle('off', shutOut);
+        cell.textContent = shutOut ? blockedWord : one ? `${one.now.index}${!one.off && !one.early && one.verdict === 'Worth it' ? ' ✓' : ''}` : '–';
+        cell.style.background = `color-mix(in oklab, var(--hill-3) ${shutOut ? 0 : one?.now.index ?? 0}%, #fff)`;
       });
     }
     for (const id of ['mountains', 'key', 'week']) $(id).hidden = false;
@@ -355,6 +389,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   const pick = (d: string) => { day = daySelect.value = d; show(); };
   daySelect.addEventListener('change', () => pick(daySelect.value));
   trip.addEventListener('change', show);
+  staySelect.addEventListener('change', show);
   passSelect.addEventListener('change', () => { localStorage.setItem('ski-pass', passSelect.value); every = false; describePass(); show(); });
   $('more').addEventListener('click', () => { every = true; show(); });
   for (const { id } of resorts) box(id).addEventListener('change', () => {
