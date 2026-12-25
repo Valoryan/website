@@ -27,6 +27,16 @@ const fullTitle = title ? `${title} | ${site.name}` : site.name;
     {(showDrafts || hidden || building) && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={new URL(path, Astro.site)} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {!showDrafts && (
+      <Fragment>
+        <script is:inline async src={`https://www.googletagmanager.com/gtm.js?id=${site.tagManager}`}></script>
+        <script is:inline>
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+        </script>
+      </Fragment>
+    )}
   </head>
   <body class={look}>
     <a class="skip" href="#main">Skip to content</a>
@@ -46,11 +56,15 @@ const fullTitle = title ? `${title} | ${site.name}` : site.name;
         <div class="wrap band head" style="margin-bottom:0">
           <h2>Say hello.</h2>
           <p>
-            <a class="more" href={`mailto:${site.email}`} style="margin-right:24px">Email</a>
-            <a class="more" href={site.linkedin}>LinkedIn</a>
+            <a class="more" data-contact="email" href={`mailto:${site.email}`} style="margin-right:24px">Email</a>
+            <a class="more" data-contact="linkedin" href={site.linkedin}>LinkedIn</a>
           </p>
         </div>
       </div>
     </footer>
+    <script>
+      import { track } from '../track';
+      document.querySelectorAll<HTMLElement>('[data-contact]').forEach((a) => a.addEventListener('click', () => track('contact_click', { method: a.dataset.contact! })));
+    </script>
   </body>
 </html>

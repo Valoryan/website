@@ -193,6 +193,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   import { question, readAnswer, mentions, type Found } from '../ski/paste';
   import { passes, isBlocked, daysOn } from '../ski/passes';
   import { addDays, planTrip } from '../ski/trip';
+  import { track } from '../track';
   import { drives, findPlace, NYC, weather, type Drive, type Place } from '../ski/sources';
 
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -337,7 +338,10 @@ const days = [0, 1, 2, 3, 4, 5, 6];
       const assumed = trailsAt(id, day);
       put('note', reported(id, day) === null ? (assumed === null ? '' : `No report, so rated as ${Math.round(assumed * 100)}% open like the others`) : wasShut(id, day) ? `Closed ${nice(from!, { weekday: 'short' })}, so rated as a quarter open` : from !== eastern(Date.now()).date ? `From ${nice(from!, { month: 'short', day: 'numeric' })}` : '');
       const to = resorts.find((r) => r.id === id)!;
-      (part('route') as HTMLAnchorElement).href = `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', origin: `${place.lat},${place.lon}`, destination: `${to.lat},${to.lon}`, travelmode: 'driving' })}`;
+      // Analytics records the address of any outside link that is clicked, so the starting point is only added on the way out.
+      const route = part('route') as HTMLAnchorElement;
+      route.href = `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination: `${to.lat},${to.lon}`, travelmode: 'driving' })}`;
+      route.onclick = (e) => { e.preventDefault(); window.open(`${route.href}&origin=${place.lat},${place.lon}`, e.metaKey || e.ctrlKey || e.shiftKey ? '_blank' : '_self'); };
       $('mountains').append(row);
     }
 
@@ -364,7 +368,8 @@ const days = [0, 1, 2, 3, 4, 5, 6];
     daySelect.replaceChildren(...days.map((d, i) => new Option(i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : nice(d, { weekday: 'long', month: 'short', day: 'numeric' }), d, d === day, d === day)));
   }
 
-  async function goFrom(find: () => Promise<Place | null>) {
+  /** `asked` is false for the check the page runs by itself when it opens. */
+  async function goFrom(find: () => Promise<Place | null>, asked = true) {
     const mine = ++search;
     $('status').textContent = 'Finding the way…';
     try {
@@ -378,6 +383,7 @@ const days = [0, 1, 2, 3, 4, 5, 6];
       localStorage.setItem('ski-from', JSON.stringify(found));
       $('status').textContent = Object.values(times).some((d) => d.estimated) ? `From ${found.name}. The route service is down, so drive times are rough.` : `From ${found.name}. Drive times are one way, without traffic.`;
       show();
+      if (asked) track('ski_check', { trip_type: trip.value, pass: passSelect.value || 'any' });
     } catch {
       if (mine === search) $('status').textContent = 'The place search is not answering. Try again in a minute.';
     }
@@ -484,6 +490,6 @@ const days = [0, 1, 2, 3, 4, 5, 6];
   keep();
   let saved = NYC;
   try { saved = JSON.parse(localStorage.getItem('ski-from')!) ?? NYC; } catch { /* first visit */ }
-  goFrom(async () => saved);
+  goFrom(async () => saved, false);
   refresh();
 </script>

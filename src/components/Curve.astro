@@ -33,6 +33,7 @@ const c = curve(start);
 </style>
 <script>
   import { curve } from '../curve';
+  import { track } from '../track';
   const $ = (id: string) => document.getElementById(id)!;
   const input = $('spend') as HTMLInputElement;
   const draw = () => {
@@ -45,5 +46,11 @@ const c = curve(start);
     $('marginal').textContent = `${c.marginal}%`;
   };
   input.addEventListener('input', draw);
+  // Once per visit, however much it moves.
+  input.addEventListener('input', () => {
+    if (sessionStorage.getItem('curve-used')) return;
+    sessionStorage.setItem('curve-used', '1');
+    track('curve_used');
+  }, { once: true });
   draw(); // browsers can restore a moved slider on reload
 </script>
