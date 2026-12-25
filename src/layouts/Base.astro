@@ -6,8 +6,8 @@ import { site } from '../site';
 import { showDrafts } from '../entries';
 import Construction from '../components/Construction.astro';
 
-interface Props { title?: string; description?: string; look: 'notebook' | 'editorial'; hidden?: boolean; unfinished?: boolean; }
-const { title, description = site.description, look, hidden = false, unfinished = false } = Astro.props;
+interface Props { title?: string; description?: string; look: 'notebook' | 'editorial'; hidden?: boolean; unfinished?: boolean; bare?: boolean; }
+const { title, description = site.description, look, hidden = false, unfinished = false, bare = false } = Astro.props;
 const links = [['/work/', 'Work'], ['/projects/', 'Projects'], ['/notes/', 'Notes'], ['/resume/', 'Resume'], ['/about/', 'About']];
 const path = Astro.url.pathname;
 // The public build never shows an unfinished page. Draft builds do.
@@ -30,7 +30,8 @@ const fullTitle = title ? `${title} | ${site.name}` : site.name;
   </head>
   <body class={look}>
     <a class="skip" href="#main">Skip to content</a>
-    <header class={look === 'editorial' ? 'deep' : undefined}>
+    {/* A bare page brings its own way back to the rest of the site. */}
+    {!bare && <header class={look === 'editorial' ? 'deep' : undefined}>
       <div class="wrap nav">
         <a class="name" href="/">{site.name}</a>
         <nav aria-label="Main">
@@ -39,9 +40,9 @@ const fullTitle = title ? `${title} | ${site.name}` : site.name;
           ))}
         </nav>
       </div>
-    </header>
+    </header>}
     <main id="main">{building ? <Construction title={title ?? site.name} /> : <slot />}</main>
-    <footer class="editorial">
+    {!bare && <footer class="editorial">
       <div class="deep">
         <div class="wrap band head" style="margin-bottom:0">
           <h2>Say hello.</h2>
@@ -51,6 +52,6 @@ const fullTitle = title ? `${title} | ${site.name}` : site.name;
           </p>
         </div>
       </div>
-    </footer>
+    </footer>}
   </body>
 </html>
