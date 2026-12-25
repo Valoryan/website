@@ -31,14 +31,14 @@ const [work, projects, notes] = await Promise.all([entries('work'), entries('pro
   <div class="editorial">
     <div class="deep">
       <div class="wrap band cols">
-        {/* Drop this check and the stand-in below once the line is written. */}
+        {/* Drop this check and the stand-in below once the line is written. The stand-in also holds the only text link to the game. */}
         {showDrafts ? <section>
           <h2 style="margin-bottom:20px">The person behind the charts</h2>
           <p class="lede">[One or two lines in your own voice: what you care about, and what people come to you for.]</p>
           <a class="more" href="/about/">About me</a>
         </section> : <section>
           <h2 style="margin-bottom:20px">The rest is still being built.</h2>
-          <p class="lede">Case studies, projects and notes will go up here as I finish them.</p>
+          <p class="lede">Case studies, projects and notes will go up here as I finish them. Until then, you can <a href="/first-chair/">run a ski resort</a>.</p>
         </section>}
         {notes.length > 0 && (
           <section>
