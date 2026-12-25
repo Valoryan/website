@@ -27,6 +27,16 @@ const fullTitle = title ? `${title} | ${site.name}` : site.name;
     {(showDrafts || hidden || building) && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={new URL(path, Astro.site)} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {!showDrafts && (
+      <Fragment>
+        <script is:inline async src={`https://www.googletagmanager.com/gtm.js?id=${site.tagManager}`}></script>
+        <script is:inline>
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+        </script>
+      </Fragment>
+    )}
   </head>
   <body class={look}>
     <a class="skip" href="#main">Skip to content</a>
