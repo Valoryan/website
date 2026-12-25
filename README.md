@@ -7,7 +7,7 @@ Portfolio site. Astro, static output, hosted on Cloudflare.
 - Name and links live in `src/site.ts`. The resume is `src/resume.ts`. The About page is `src/pages/about.astro`.
 - `/ski/` rates 13 ski areas against the drive. It is not in the menu: the skier on the home page hills leads there. Scoring is `src/ski/score.ts`, passes and their blocked dates are `src/ski/passes.ts` (redo them every fall), mountains are `src/ski/resorts.ts`.
 - The public site is https://eovergaard.com. It shows a construction page for any page marked `unfinished`, and for Work, Projects or Notes while they have nothing published. Take `unfinished` off `about.astro` and `resume.astro` once they are written.
-- Google Analytics runs through Tag Manager. The container id is in `src/site.ts` and the tag is in `src/layouts/Base.astro`. It is left out of draft builds and `npm run dev`.
+- Google Analytics runs through Tag Manager. The container id is in `src/site.ts` and the tag is in `src/layouts/Base.astro`. It is left out of draft builds and `npm run dev`. Events go through `src/track.ts`: `contact_click`, `ski_check` and `curve_used`.
 - `npm run check:launch` builds the public site and lists any `[placeholder]` text left.
 
 This repository is public, so anything committed here can be read, drafts included.
